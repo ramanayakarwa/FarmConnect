@@ -1,3 +1,4 @@
+import {onSessionExpired} from '../services/sessionEvents';
 import React, {
   createContext,
   useContext,
@@ -27,6 +28,7 @@ export const AuthProvider = ({
 
   useEffect(() => {
     checkStoredAuth();
+    return onSessionExpired(()=>setUser(null));
   }, []);
 
   const checkStoredAuth = async () => {
@@ -35,18 +37,10 @@ export const AuthProvider = ({
         await authService.getStoredUser();
 
       if (storedUser) {
-        console.log(
-          'AUTH CONTEXT: STORED USER =',
-          storedUser
-        );
 
         setUser(storedUser);
       }
     } catch (error) {
-      console.log(
-        'AUTH CHECK ERROR:',
-        error?.message || error
-      );
     } finally {
       setIsLoading(false);
     }
@@ -80,21 +74,10 @@ export const AuthProvider = ({
         );
       }
 
-      console.log(
-        'AUTH CONTEXT: LOGIN USER =',
-        response.user
-      );
-
       setUser(response.user);
 
       return response.user;
     } catch (error) {
-      console.log(
-        'AUTH CONTEXT: LOGIN ERROR =',
-        error?.response?.data ||
-          error?.message ||
-          error
-      );
 
       throw error;
     } finally {
@@ -123,21 +106,10 @@ export const AuthProvider = ({
         );
       }
 
-      console.log(
-        'AUTH CONTEXT: REGISTER USER =',
-        response.user
-      );
-
       setUser(response.user);
 
       return response.user;
     } catch (error) {
-      console.log(
-        'AUTH CONTEXT: REGISTER ERROR =',
-        error?.response?.data ||
-          error?.message ||
-          error
-      );
 
       throw error;
     } finally {
@@ -164,21 +136,10 @@ export const AuthProvider = ({
         );
       }
 
-      console.log(
-        'AUTH CONTEXT: UPDATED USER =',
-        updatedUser
-      );
-
       setUser(updatedUser);
 
       return updatedUser;
     } catch (error) {
-      console.log(
-        'AUTH CONTEXT: PROFILE UPDATE ERROR =',
-        error?.response?.data ||
-          error?.message ||
-          error
-      );
 
       throw error;
     }
@@ -189,25 +150,12 @@ export const AuthProvider = ({
   // ==========================================================
 
   const logout = async () => {
-    console.log(
-      'LOGOUT START'
-    );
 
     try {
       await authService.logout();
     } catch (error) {
-      console.log(
-        'AUTH CONTEXT: LOGOUT ERROR =',
-        error?.response?.data ||
-          error?.message ||
-          error
-      );
     } finally {
       setUser(null);
-
-      console.log(
-        'LOGOUT COMPLETE'
-      );
     }
   };
 

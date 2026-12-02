@@ -21,6 +21,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 
+import {directions} from '../../services/locationService';
 import equipmentService from '../../services/equipmentService';
 
 const LOCAL_IMAGES = {
@@ -361,6 +362,10 @@ export default function EquipmentDetailScreen({
                 </Text>
               )}
 
+              <Text style={styles.bodyText}>{equipment.review_count?`${equipment.review_rating}/5 from ${equipment.review_count} reviews`:'No reviews yet'}</Text>
+              <Text style={styles.bodyText}>Model: {equipment.model||'Not supplied'} · HP: {equipment.horsepower||'Not supplied'}</Text>
+              <Text style={styles.bodyText}>Operator included: {equipment.operator_included?'Yes':'No'}</Text>
+              <TouchableOpacity style={styles.contactButton} onPress={()=>directions(equipment,equipment.location).catch(e=>Alert.alert('Maps',e.message))}><Text>Open directions in Google Maps</Text></TouchableOpacity>
               <View style={styles.locationRow}>
                 <Ionicons
                   name="location-outline"
@@ -391,6 +396,7 @@ export default function EquipmentDetailScreen({
               </Text>
 
               <Text style={styles.providerName}>
+                {equipment.provider_verified?'✓ Verified provider · ':''}
                 {equipment.owner_name ||
                   'Provider name unavailable'}
               </Text>

@@ -7,6 +7,8 @@ import { LoadingSpinner } from '../components/LoadingSpinner';
 
 import LanguageScreen from '../screens/auth/LanguageScreen';
 import LoginScreen from '../screens/auth/LoginScreen';
+import AdminScreen from '../screens/shared/AdminScreen';
+import ResetPasswordScreen from '../screens/auth/ResetPasswordScreen';
 import RegisterScreen from '../screens/auth/RegisterScreen';
 
 import EquipmentDetailScreen from '../screens/farmer/EquipmentDetailScreen';
@@ -72,6 +74,7 @@ export default function AppNavigator() {
               name="Register"
               component={RegisterScreen}
             />
+            <Stack.Screen name="ResetPassword" component={ResetPasswordScreen}/>
           </>
 
         ) : user?.role === 'farmer' ? (
@@ -117,6 +120,7 @@ export default function AppNavigator() {
           </>
 
         )}
+        {isAuthenticated&&user?.is_admin&&<Stack.Screen name="Admin" component={AdminScreen}/>}
 
       </Stack.Navigator>
     </NavigationContainer>
