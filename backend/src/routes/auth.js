@@ -1,6 +1,8 @@
 const express = require('express');
 
 const router = express.Router();
+const limit=require('../middleware/authLimit');
+router.use(require('./passwordReset'));
 
 const {
   register,
@@ -17,7 +19,7 @@ const authMiddleware = require('../middleware/auth');
 
 router.post(
   '/register',
-  register
+  limit, register
 );
 
 // ========================================
@@ -27,7 +29,7 @@ router.post(
 
 router.post(
   '/login',
-  login
+  limit, login
 );
 
 // ========================================

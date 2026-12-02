@@ -104,4 +104,4 @@ function quote(equipment, start, end, land) {
   return total;
 }
 
-module.exports = { quote };
+module.exports = { quote, todayInIndia };
