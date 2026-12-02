@@ -21,6 +21,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 
+import EquipmentMap from '../../components/EquipmentMap';
+import LocationPicker from '../../components/LocationPicker';
 import { EquipmentCard } from '../../components/EquipmentCard';
 import { FilterBar } from '../../components/FilterBar';
 
@@ -54,6 +56,10 @@ export default function HomeScreen({ navigation }) {
   const { t } = useTranslation();
   const { user, logout } = useAuth();
 
+  const [mapOpen,setMapOpen]=useState(false);
+  const [nearby,setNearby]=useState(null);
+  const [district,setDistrict]=useState('');
+  const [radius,setRadius]=useState(25);
   const [equipment, setEquipment] = useState([]);
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] =
@@ -77,6 +83,7 @@ export default function HomeScreen({ navigation }) {
       const response =
         await equipmentService.getEquipment({
           availability: true,
+          ...(nearby?{...nearby,radius_km:radius}:{}),
         });
 
       if (version !== requestVersion.current) {
@@ -96,6 +103,7 @@ export default function HomeScreen({ navigation }) {
       );
 
       setEquipment(availableEquipment);
+      if(response.offline)setError(`Offline: showing equipment saved at ${response.cached_at}. Reconnect to verify availability and book.`);
     } catch (err) {
       if (version !== requestVersion.current) {
         return;
@@ -111,7 +119,7 @@ export default function HomeScreen({ navigation }) {
         setLoading(false);
       }
     }
-  }, []);
+  }, [nearby,radius]);
 
   useFocusEffect(
     useCallback(() => {
@@ -143,9 +151,9 @@ export default function HomeScreen({ navigation }) {
       const matchesSearch =
         !query || searchableText.includes(query);
 
-      return matchesCategory && matchesSearch;
+      return matchesCategory && matchesSearch && (!district.trim() || normalize(item.district||item.location).includes(normalize(district)));
     });
-  }, [equipment, search, selectedCategory]);
+  }, [equipment, search, selectedCategory, district]);
 
   const handleLogout = async () => {
     if (loggingOut) return;
@@ -273,11 +281,19 @@ export default function HomeScreen({ navigation }) {
         )}
       </View>
 
+      <View style={{paddingHorizontal:16}}>
+        <TextInput value={district} onChangeText={setDistrict} placeholder="Filter by district" style={styles.searchInput}/>
+        <LocationPicker value={nearby} onChange={setNearby} label="Find equipment near a location"/>
+        {nearby&&<View style={{flexDirection:'row',gap:15}}>{[5,10,25,50].map(km=><TouchableOpacity key={km} onPress={()=>setRadius(km)}><Text style={{color:radius===km?'#2E7D32':'#555',fontWeight:'bold'}}>{km} km</Text></TouchableOpacity>)}</View>}
+        {nearby&&<Text>Approximate straight-line distance. Equipment without a saved map pin is excluded.</Text>}
+      </View>
       <FilterBar
         selected={selectedCategory}
         onSelect={setSelectedCategory}
       />
 
+      <EquipmentMap visible={mapOpen} onClose={()=>setMapOpen(false)} equipment={filteredEquipment} center={nearby} onSelect={equipment=>navigation.navigate('EquipmentDetail',{equipment})}/>
+      <TouchableOpacity onPress={()=>setMapOpen(true)} style={{paddingHorizontal:16,paddingVertical:10}}><Text style={{color:'#2E7D32'}}>View equipment on map</Text></TouchableOpacity>
       <View style={styles.sectionRow}>
         <Text style={styles.sectionTitle}>
           Available equipment
@@ -318,6 +334,8 @@ export default function HomeScreen({ navigation }) {
         data={filteredEquipment}
         keyExtractor={(item) => String(item.id)}
         renderItem={({ item }) => (
+          <View>
+          {item.distance_km!=null&&<Text>{Number(item.distance_km).toFixed(1)} km away (straight-line)</Text>}
           <EquipmentCard
             equipment={item}
             onPress={() =>
@@ -326,6 +344,7 @@ export default function HomeScreen({ navigation }) {
               })
             }
           />
+          </View>
         )}
         contentContainerStyle={styles.listContent}
         keyboardShouldPersistTaps="handled"

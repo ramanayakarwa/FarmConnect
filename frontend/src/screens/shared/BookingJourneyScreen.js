@@ -16,6 +16,9 @@ import {
   StyleSheet,
 } from 'react-native';
 
+import BookingExtras from '../../components/BookingExtras';
+import {mergeBooking, mergeBookings} from '../../utils/bookingMerge';
+import {directions} from '../../services/locationService';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { useAuth } from '../../context/AuthContext';
@@ -183,6 +186,8 @@ function BookingItem({
 
   return (
     <View style={styles.card}>
+      <BookingExtras booking={booking}/>
+      {provider&&<TouchableOpacity style={styles.outlineButton} onPress={()=>directions({latitude:booking.farm_latitude,longitude:booking.farm_longitude},booking.farm_location).catch(e=>Alert.alert('Maps',e.message))}><Text>Directions to farm</Text></TouchableOpacity>}
       <Text style={styles.bookingId}>
         Booking #{booking.id}
       </Text>
@@ -270,7 +275,7 @@ function BookingItem({
       {!closed && (
         <View style={styles.timeline}>
           <Text style={styles.sectionTitle}>
-            Booking Progress
+            Current: {hasFeedback?'Feedback submitted':paid?'Payment received':LABELS[booking.status]||booking.status}
           </Text>
 
           {STAGES.map((stage, index) => (
@@ -500,7 +505,7 @@ export default function BookingJourneyScreen() {
         throw new Error('Invalid booking list received.');
       }
 
-      setBookings(response.data);
+      setBookings(current=>mergeBookings(current,response.data));
       setError('');
     } catch (err) {
       if (
@@ -566,8 +571,8 @@ export default function BookingJourneyScreen() {
         // equipment and contact fields.
         setBookings((current) =>
           current.map((booking) =>
-            booking.id === id
-              ? { ...booking, ...response.data }
+            String(booking.id) === String(id)
+              ? mergeBooking(booking, response.data)
               : booking
           )
         );

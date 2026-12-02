@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import api from './api';
 
 export const equipmentService = {
@@ -6,8 +7,10 @@ export const equipmentService = {
       const response = await api.get('/equipment', {
         params: filters,
       });
+      try{await AsyncStorage.setItem('equipment-cache:'+JSON.stringify(filters),JSON.stringify({...response,cached_at:new Date().toISOString()}));}catch{}
       return response;
     } catch (error) {
+      if(!error.response){try{const saved=await AsyncStorage.getItem('equipment-cache:'+JSON.stringify(filters));if(saved)return {...JSON.parse(saved),offline:true};}catch{}}
       throw error;
     }
   },

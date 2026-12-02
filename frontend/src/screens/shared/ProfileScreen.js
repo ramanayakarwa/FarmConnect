@@ -20,7 +20,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import NotificationInbox from '../../components/NotificationInbox';
 
-export default function ProfileScreen() {
+export default function ProfileScreen({navigation}) {
   const { t } = useTranslation();
   const { user, updateUser, logout } = useAuth();
 
@@ -337,6 +337,7 @@ export default function ProfileScreen() {
           </View>
 
           {/* Shared notification inbox for both roles. */}
+          {user?.is_admin&&<TouchableOpacity onPress={()=>navigation.navigate('Admin')} style={{padding:16}}><Text style={{color:'#2E7D32'}}>Open admin dashboard</Text></TouchableOpacity>}
           <NotificationInbox />
 
           <TouchableOpacity

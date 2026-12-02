@@ -17,6 +17,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
+import LocationPicker from '../../components/LocationPicker';
 import equipmentService from '../../services/equipmentService';
 import { CATEGORIES } from '../../utils/categories';
 
@@ -72,6 +73,12 @@ export default function AddEquipmentScreen({
     editItem?.image || ''
   );
 
+  const [point,setPoint]=useState(editItem?.latitude!=null?{latitude:Number(editItem.latitude),longitude:Number(editItem.longitude)}:null);
+  const [district,setDistrict]=useState(editItem?.district||'');
+  const [stateName,setStateName]=useState(editItem?.state||'');
+  const [model,setModel]=useState(editItem?.model||'');
+  const [hp,setHp]=useState(String(editItem?.horsepower||''));
+  const [operator,setOperator]=useState(editItem?.operator_included===true);
   const [submitting, setSubmitting] = useState(false);
   const submissionLock = useRef(false);
 
@@ -165,6 +172,8 @@ export default function AddEquipmentScreen({
         price: numericPrice,
         pricing_type: pricingType,
         location: location.trim(),
+        latitude:point?.latitude??null,longitude:point?.longitude??null,
+        district:district.trim(),state:stateName.trim(),model:model.trim(),horsepower:hp?Number(hp):null,operator_included:operator,
         image: image.trim(),
       };
 
@@ -428,6 +437,12 @@ export default function AddEquipmentScreen({
               editable={!submitting}
             />
 
+            <LocationPicker value={point} onChange={setPoint} label="Equipment map pin"/>
+            <TextInput style={styles.input} value={district} onChangeText={setDistrict} placeholder="District"/>
+            <TextInput style={styles.input} value={stateName} onChangeText={setStateName} placeholder="State"/>
+            <TextInput style={styles.input} value={model} onChangeText={setModel} placeholder="Model"/>
+            <TextInput style={styles.input} value={hp} onChangeText={setHp} placeholder="Horsepower (optional)" keyboardType="decimal-pad"/>
+            <TouchableOpacity onPress={()=>setOperator(!operator)}><Text style={styles.label}>Operator included: {operator?'Yes':'No'} (tap to change)</Text></TouchableOpacity>
             <Text style={styles.label}>
               Image URL (optional)
             </Text>

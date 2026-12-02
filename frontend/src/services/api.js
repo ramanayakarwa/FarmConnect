@@ -1,7 +1,8 @@
+import {expireSession} from './sessionEvents';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const API_URL = 'https://farmconnect-backend-gamma.vercel.app/api';
+const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://farmconnect-backend-gamma.vercel.app/api';
 
 const api = axios.create({
   baseURL: API_URL,
@@ -41,11 +42,12 @@ api.interceptors.response.use(
   },
 
   async (error) => {
-    console.log('API Error:', error.response?.data || error.message);
+    // Do not log personal API response bodies.
 
-    if (error.response?.status === 401) {
+    if (error.response?.status === 401 && !error.config?.url?.startsWith('/auth/')) {
       await AsyncStorage.removeItem('token');
       await AsyncStorage.removeItem('user');
+      expireSession();
     }
 
     return Promise.reject(error);

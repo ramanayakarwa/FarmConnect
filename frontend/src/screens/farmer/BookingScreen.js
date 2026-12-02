@@ -1,3 +1,4 @@
+import LocationPicker from '../../components/LocationPicker';
 import React, { useRef, useState } from 'react';
 
 import {
@@ -77,6 +78,7 @@ export default function BookingScreen({ route, navigation }) {
   const [startDate, setStartDate] = useState(todayString);
   const [endDate, setEndDate] = useState(todayString);
   const [landSize, setLandSize] = useState('1');
+  const [farmPoint,setFarmPoint]=useState(null);
   const [farmLocation, setFarmLocation] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('cash');
   const [submitting, setSubmitting] = useState(false);
@@ -200,6 +202,7 @@ export default function BookingScreen({ route, navigation }) {
         end_date: endDate,
         land_size: acres,
         farm_location: farmLocation.trim(),
+        farm_latitude:farmPoint?.latitude??null,farm_longitude:farmPoint?.longitude??null,
         payment_timing: 'pay_later',
         payment_method: paymentMethod,
       });
@@ -382,6 +385,8 @@ export default function BookingScreen({ route, navigation }) {
               </Text>
             )}
 
+            <LocationPicker value={farmPoint} onChange={setFarmPoint} label="Choose the farm on the map"/>
+            <Text style={styles.hint}>Your farm pin is shared with the provider for this booking. Select the farm, which may differ from your current location.</Text>
             <Text style={styles.label}>
               Farm location
             </Text>
@@ -552,6 +557,7 @@ export default function BookingScreen({ route, navigation }) {
           </TouchableOpacity>
 
           <Text style={styles.footerNote}>
+            You can cancel a pending request from My Bookings. After acceptance, contact the provider or report a problem. No automatic cancellation fee or refund is charged.{'\n'}
             Your request becomes accepted only after
             the provider approves it.
           </Text>
