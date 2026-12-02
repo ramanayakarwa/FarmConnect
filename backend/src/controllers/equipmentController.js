@@ -1,3 +1,4 @@
+const {coordinates}=require('../utils/location');
 const pool = require('../config/database');
 
 // ─── IMAGE HELPER ───────────────────────────────────────────────────────────
@@ -72,6 +73,24 @@ const getEquipment = async (req, res, next) => {
       values.push(availability === 'true');
     }
 
+    if (req.query.district) {
+      conditions.push(`e.district ILIKE $${idx++}`); values.push(req.query.district);
+    }
+    let distanceSQL='NULL::double precision';
+    const point=coordinates(req.query.latitude,req.query.longitude);
+    if(point.latitude!==null) {
+      const lat=idx++, lng=idx++; values.push(point.latitude,point.longitude);
+      distanceSQL=`6371 * acos(least(1.0,greatest(-1.0,
+        sin(radians($${lat}::double precision))*sin(radians(e.latitude))+
+        cos(radians($${lat}::double precision))*cos(radians(e.latitude))*
+        cos(radians(e.longitude-$${lng}::double precision)))))`;
+      conditions.push('e.latitude IS NOT NULL AND e.longitude IS NOT NULL');
+      if(req.query.radius_km) {
+        const radius=Number(req.query.radius_km);
+        if(!Number.isFinite(radius)||radius<=0||radius>500) throw Object.assign(new Error('Radius must be between 0 and 500 km.'),{status:400});
+        conditions.push(`(${distanceSQL}) <= $${idx++}`); values.push(radius);
+      }
+    }
     const whereClause =
       conditions.length > 0
         ? `WHERE ${conditions.join(' AND ')}`
@@ -80,14 +99,18 @@ const getEquipment = async (req, res, next) => {
     const query = `
       SELECT
         e.*,
+        ${distanceSQL} AS distance_km,
         u.name AS owner_name,
+        u.provider_verified,
+        (SELECT avg(b.feedback_rating)::numeric(3,2) FROM bookings b WHERE b.equipment_id=e.id AND b.feedback_rating IS NOT NULL) AS review_rating,
+        (SELECT count(*)::int FROM bookings b WHERE b.equipment_id=e.id AND b.feedback_rating IS NOT NULL) AS review_count,
         u.phone AS owner_phone,
         u.email AS owner_email
       FROM equipment e
       JOIN users u
         ON e.owner_id = u.id
       ${whereClause}
-      ORDER BY e.created_at DESC
+      ORDER BY distance_km ASC NULLS LAST, e.created_at DESC
     `;
 
     const result = await pool.query(query, values);
@@ -117,6 +140,9 @@ const getEquipmentById = async (req, res, next) => {
       SELECT
         e.*,
         u.name AS owner_name,
+        u.provider_verified,
+        (SELECT avg(b.feedback_rating)::numeric(3,2) FROM bookings b WHERE b.equipment_id=e.id AND b.feedback_rating IS NOT NULL) AS review_rating,
+        (SELECT count(*)::int FROM bookings b WHERE b.equipment_id=e.id AND b.feedback_rating IS NOT NULL) AS review_count,
         u.phone AS owner_phone,
         u.email AS owner_email
       FROM equipment e
@@ -171,6 +197,7 @@ const createEquipment = async (req, res, next) => {
     } = req.body;
 
     const owner_id = req.user.id;
+    const point=coordinates(req.body.latitude,req.body.longitude);
 
     if (!name || !price) {
       return res.status(400).json({
@@ -210,9 +237,9 @@ const createEquipment = async (req, res, next) => {
         pricing_type,
         location,
         availability,
-        owner_id
+        owner_id, latitude, longitude, district, state, model, horsepower, operator_included
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
       RETURNING *
       `,
       [
@@ -224,7 +251,7 @@ const createEquipment = async (req, res, next) => {
         pricing_type,
         location || null,
         availability,
-        owner_id,
+        owner_id, point.latitude, point.longitude, req.body.district || null, req.body.state || null, req.body.model || null, req.body.horsepower || null, req.body.operator_included === true,
       ]
     );
 
@@ -291,6 +318,8 @@ const updateEquipment = async (req, res, next) => {
       availability,
     } = req.body;
 
+    const hasPoint='latitude' in req.body || 'longitude' in req.body;
+    const point=coordinates(req.body.latitude,req.body.longitude);
     // Validate price if supplied
     if (price !== undefined) {
       const numericPrice = Number(price);
@@ -330,7 +359,12 @@ const updateEquipment = async (req, res, next) => {
         price = COALESCE($5, price),
         pricing_type = COALESCE($6, pricing_type),
         location = COALESCE($7, location),
-        availability = COALESCE($8, availability)
+        availability = COALESCE($8, availability),
+        latitude=CASE WHEN $10 THEN $11 ELSE latitude END,
+        longitude=CASE WHEN $10 THEN $12 ELSE longitude END,
+        district=COALESCE($13,district), state=COALESCE($14,state),
+        model=COALESCE($15,model), horsepower=COALESCE($16,horsepower),
+        operator_included=COALESCE($17,operator_included)
       WHERE id = $9
       RETURNING *
       `,
@@ -367,7 +401,7 @@ const updateEquipment = async (req, res, next) => {
           ? availability
           : null,
 
-        id,
+        id, hasPoint, point.latitude, point.longitude, req.body.district ?? null, req.body.state ?? null, req.body.model ?? null, req.body.horsepower || null, req.body.operator_included ?? null,
       ]
     );
 
@@ -424,18 +458,12 @@ const deleteEquipment = async (req, res, next) => {
       });
     }
 
-    await pool.query(
-      `
-      DELETE FROM equipment
-      WHERE id = $1
-      `,
-      [id]
-    );
+    await pool.query('UPDATE equipment SET availability=false WHERE id=$1 AND owner_id=$2',[id,userId]);
 
     return res.json({
       success: true,
       message:
-        'Equipment deleted successfully.',
+        'Equipment retired from new bookings. History preserved.',
     });
   } catch (err) {
     next(err);

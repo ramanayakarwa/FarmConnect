@@ -15,6 +15,7 @@ const signToken = (
       id: user.id,
       email: user.email,
       role: user.role,
+      token_version:user.token_version||0,
     },
     process.env.JWT_SECRET,
     {
@@ -33,6 +34,7 @@ const safeUser = (user) => ({
   email: user.email,
   phone: user.phone,
   role: user.role,
+  is_admin:user.is_admin===true,
 });
 
 // ==========================
@@ -127,6 +129,7 @@ const register = async (req, res, next) => {
       });
     }
 
+    if(typeof password!=='string'||password.length<8||Buffer.byteLength(password)>72) return res.status(400).json({success:false,message:'Password must have at least 8 characters and at most 72 UTF-8 bytes.'});
     // Hash password
     const hashedPassword = await bcrypt.hash(
       password,
@@ -357,7 +360,8 @@ const updateProfile = async (
            name,
            email,
            phone,
-           role`,
+           role,
+           is_admin`,
         [
           cleanName,
           cleanEmail,

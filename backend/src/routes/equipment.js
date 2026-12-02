@@ -16,10 +16,10 @@ router.get('/', getEquipment);
 router.get('/:id', getEquipmentById);
 
 // POST /api/equipment       – auth required (provider creates equipment)
-router.post('/', authMiddleware, createEquipment);
+router.post('/', authMiddleware, require('../middleware/equipmentFields'), createEquipment);
 
 // PUT /api/equipment/:id    – auth required (owner only)
-router.put('/:id', authMiddleware, updateEquipment);
+router.put('/:id', authMiddleware, require('../middleware/equipmentFields'), updateEquipment);
 
 // DELETE /api/equipment/:id – auth required (owner only)
 router.delete('/:id', authMiddleware, deleteEquipment);

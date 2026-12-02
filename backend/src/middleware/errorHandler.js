@@ -8,7 +8,7 @@ const errorHandler = (err, req, res, next) => {
     console.error(err.stack);
   }
 
-  let statusCode = err.statusCode || 500;
+  let statusCode = err.statusCode || err.status || 500;
   let message = err.message || 'Internal Server Error';
 
   // Validation errors (express-validator)
@@ -46,6 +46,7 @@ const errorHandler = (err, req, res, next) => {
     message = `Field '${err.column}' is required`;
   }
 
+  if (statusCode >= 500 && process.env.NODE_ENV !== 'development') message='Server error. Please try again.';
   const response = {
     success: false,
     message,

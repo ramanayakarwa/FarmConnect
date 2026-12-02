@@ -1,5 +1,7 @@
 const pool = require('../config/database');
-const { quote } = require('../utils/pricing');
+const { quote, todayInIndia } = require('../utils/pricing');
+const { coordinates } = require('../utils/location');
+const { assertAvailable } = require('../utils/reservations');
 const { mutation } = require('../utils/bookingWorkflow');
 
 // Convert uploaded equipment images into full URLs.
@@ -122,6 +124,7 @@ const createBooking = async (req, res, next) => {
         SELECT
           id,
           owner_id,
+          name,
           availability,
           price,
           pricing_type
@@ -142,6 +145,7 @@ const createBooking = async (req, res, next) => {
     }
 
     const equipment = equipmentResult.rows[0];
+    const point=coordinates(req.body.farm_latitude,req.body.farm_longitude);
 
     if (!equipment.availability) {
       await client.query('ROLLBACK');
@@ -181,6 +185,7 @@ const createBooking = async (req, res, next) => {
       });
     }
 
+    await assertAvailable(client,equipment_id,start_date,end_date);
     const result = await client.query(
       `
         INSERT INTO bookings (
@@ -195,7 +200,7 @@ const createBooking = async (req, res, next) => {
           payment_method,
           payment_status,
           service_status,
-          farm_location,
+          farm_location, farm_latitude, farm_longitude, equipment_name_snapshot, rate_snapshot,
           status
         )
         VALUES (
@@ -203,7 +208,7 @@ const createBooking = async (req, res, next) => {
           $6, $7, $8, $9,
           'pending',
           'pending',
-          $10,
+          $10, $11, $12, $13, $14,
           'pending'
         )
         RETURNING *
@@ -218,7 +223,7 @@ const createBooking = async (req, res, next) => {
         equipment.pricing_type,
         payment_timing,
         payment_method,
-        farm_location.trim(),
+        farm_location.trim(), point.latitude, point.longitude,equipment.name,equipment.price,
       ]
     );
 
@@ -333,6 +338,10 @@ const updateBooking = async (req, res, next) => {
     client = await pool.connect();
     await client.query('BEGIN');
 
+    // Same lock order as creation: equipment first, then booking.
+    // Serializes acceptance of DIFFERENT bookings for the same equipment.
+    const locked = await client.query(`SELECT e.id, e.availability FROM equipment e
+      JOIN bookings b ON b.equipment_id=e.id WHERE b.id=$1 FOR UPDATE OF e`,[req.params.id]);
     // Lock this booking to prevent simultaneous changes.
     const result = await client.query(
       `
@@ -370,6 +379,13 @@ const updateBooking = async (req, res, next) => {
         success: false,
         message: error.message,
       });
+    }
+
+    if (req.body.status === 'accepted') {
+      if (!locked.rows[0]?.availability) throw Object.assign(new Error('Equipment is unavailable.'),{status:409});
+      const b=result.rows[0];
+      if(String(b.start_date).slice(0,10)<todayInIndia()) throw Object.assign(new Error('This request starts in the past. Ask the farmer to create a new request.'),{status:409});
+      await assertAvailable(client,b.equipment_id,b.start_date,b.end_date,b.id);
     }
 
     // Column names come only from our workflow helper.

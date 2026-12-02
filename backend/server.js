@@ -42,9 +42,12 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+app.use('/api', (req,res,next)=>{res.set('Cache-Control','no-store');next();});
+app.use('/api/admin',require('./src/routes/admin'));
 // API routes.
 app.use('/api/auth', authRoutes);
 app.use('/api/equipment', equipmentRoutes);
+app.use('/api/bookings', require('./src/routes/bookingExtras'));
 app.use('/api/bookings', bookingRoutes);
 app.use('/api/provider', providerRoutes);
 app.use('/api/notifications', notificationRoutes);
@@ -64,7 +67,7 @@ app.use(errorHandler);
 // Start the server.
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, '0.0.0.0', () => {
+if (require.main === module) app.listen(PORT, '0.0.0.0', () => {
   console.log('=======================================');
   console.log('FarmConnect Backend Started');
   console.log('=======================================');
