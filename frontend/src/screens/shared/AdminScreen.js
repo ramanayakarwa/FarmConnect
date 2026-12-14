@@ -7,7 +7,7 @@ import {useFocusEffect} from '@react-navigation/native';
 import api from '../../services/api';
 function Complaint({item,onSave,busy}) {
  const [resolution,setResolution]=useState(item.resolution||'');
- return <View style={{padding:15,borderWidth:1,borderColor:'#ccc',marginVertical:8}}><Text>#{item.id} {uiText("screenBooking145")} {item.booking_id} · {item.status}</Text><Text>{item.description}</Text><TextInput value={resolution} onChangeText={setResolution} placeholder={uiText("screenResolutionReviewNote")} multiline style={{padding:10}}/>{['reviewing','resolved'].map(status=><TouchableOpacity key={status} disabled={busy} onPress={()=>onSave(`/admin/complaints/${item.id}`,{status,resolution})}><Text style={{padding:10,color:'#2E7D32'}}>{uiText("screenMark")} {status}</Text></TouchableOpacity>)}</View>;
+ return <View style={{padding:15,borderWidth:1,borderColor:'#ccc',marginVertical:8}}><Text>#{item.id} {uiText("screenBooking145")} {item.booking_id} · {item.status}</Text><Text>{item.description}</Text><Text>{uiText(item.shared?"fcShared":"fcPrivate")}</Text>{!!item.provider_reply&&<Text>{uiText("fcResponse")} — {item.provider_reply}</Text>}<TextInput value={resolution} onChangeText={setResolution} placeholder={uiText("screenResolutionReviewNote")} multiline style={{padding:10}}/>{['reviewing','resolved'].map(status=><TouchableOpacity key={status} disabled={busy} onPress={()=>onSave(`/admin/complaints/${item.id}`,{status,resolution})}><Text style={{padding:10,color:'#2E7D32'}}>{uiText("screenMark")} {status}</Text></TouchableOpacity>)}</View>;
 }
 export default function AdminScreen({navigation}) {
  const [data,setData]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');

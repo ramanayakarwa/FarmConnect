@@ -1,3 +1,6 @@
+import { hasPoint } from '../../services/locationService';
+import BookingPicker from '../../components/BookingPicker';
+import { clock, slot } from '../../utils/bookingSlot';
 import uiI18n from '../../i18n/index';
 const uiText = key => uiI18n.t(key);
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -75,11 +78,37 @@ const money = (value) =>
     maximumFractionDigits: 2,
   });
 
+const draftLabels = {
+  en: {
+    saved: 'Draft saved', restored: 'Draft restored',
+    note: 'Saved on this device, including the address and selected pin. Reconnect and tap Request Booking to submit.',
+    remove: 'Delete saved draft', confirm: 'Delete the saved copy? Your current form will stay open.',
+    failed: 'Could not access the saved draft. Check device storage and try again.',
+    legacy: 'Older drafts did not save the address or pin. Please enter them again.',
+  },
+  hi: {
+    saved: 'ड्राफ्ट सहेजा गया', restored: 'ड्राफ्ट वापस लोड हुआ',
+    note: 'पता और चुना हुआ पिन इस डिवाइस पर सहेजे गए हैं। इंटरनेट से जुड़कर बुकिंग अनुरोध भेजें।',
+    remove: 'सहेजा हुआ ड्राफ्ट हटाएँ', confirm: 'सहेजी हुई कॉपी हटाएँ? फॉर्म खुला रहेगा।',
+    failed: 'ड्राफ्ट उपलब्ध नहीं है। डिवाइस की स्टोरेज जाँचकर फिर प्रयास करें।',
+    legacy: 'पुराने ड्राफ्ट में पता और पिन नहीं थे। कृपया दोबारा भरें।',
+  },
+  mr: {
+    saved: 'मसुदा जतन केला', restored: 'मसुदा पुन्हा उघडला',
+    note: 'पत्ता आणि निवडलेला पिन या डिव्हाइसवर जतन केले आहेत. इंटरनेट सुरू करून बुकिंगची विनंती पाठवा.',
+    remove: 'जतन केलेला मसुदा हटवा', confirm: 'जतन केलेली प्रत हटवायची? फॉर्म उघडा राहील.',
+    failed: 'मसुदा उपलब्ध नाही. डिव्हाइसवरील जागा तपासून पुन्हा प्रयत्न करा.',
+    legacy: 'जुन्या मसुद्यात पत्ता आणि पिन नव्हते. कृपया पुन्हा भरा.',
+  },
+};
+
 export default function BookingScreen({ route, navigation }) {
   const equipment = route?.params?.equipment;
 
   const [startDate, setStartDate] = useState(todayString);
-  const [endDate, setEndDate] = useState(todayString);
+  const [rangeEnd, setEndDate] = useState(todayString);
+  const hourly = equipment?.pricing_type === 'per_hour';
+  const endDate = hourly ? startDate : rangeEnd;
   const [landSize, setLandSize] = useState('1');
   const [farmPoint,setFarmPoint]=useState(null);
   const [farmLocation, setFarmLocation] = useState('');
@@ -88,31 +117,73 @@ export default function BookingScreen({ route, navigation }) {
 
   const {user}=useAuth();
   const draftKey='booking-draft:'+user.id+':'+equipment?.id;
-  const saveDraft=async()=>{
-    try{
-      await AsyncStorage.setItem(draftKey,JSON.stringify({startDate,endDate,landSize,from,to,paymentMethod}));
-      Alert.alert('Draft saved','Open this equipment again to continue. Availability will be checked when you submit.');
-    }catch{Alert.alert('Unable to save draft');}
-  };
-  React.useEffect(()=>{
-    let active=true;
-    AsyncStorage.getItem(draftKey).then(raw=>{
-      if(!raw||!active)return;
-      const draft=JSON.parse(raw);
-      setStartDate(draft.startDate);setEndDate(draft.endDate);setLandSize(draft.landSize);
-      setFrom(draft.from);setTo(draft.to);setPaymentMethod(draft.paymentMethod);
-    }).catch(()=>{});
-    return ()=>{active=false;};
-  },[draftKey]);
   const submissionLock = useRef(false);
-
   const pricingType = equipment?.pricing_type;
-  const hourly = pricingType === 'per_hour';
   const [from, setFrom] = useState('09:00');
   const [to, setTo] = useState('10:00');
-  const minutes = value => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)
-    ? Number(value.slice(0,2))*60 + Number(value.slice(3)) : NaN;
-  const hours = startDate === endDate ? (minutes(to)-minutes(from))/60 : NaN;
+  const labels = draftLabels[uiI18n.language] || draftLabels.en;
+  const [draftState, setDraftState] = useState('loading');
+  const [writing, setWriting] = useState(false);
+  const draftLock = useRef(false);
+
+  React.useEffect(() => {
+    let active = true;
+    async function restore() {
+      try {
+        const raw = await AsyncStorage.getItem(draftKey);
+        if (!active) return;
+        if (!raw) return setDraftState('empty');
+        const draft = JSON.parse(raw);
+        if (!parseDate(draft.startDate) || !parseDate(draft.endDate) ||
+            typeof draft.landSize !== 'string') throw new Error('Invalid draft');
+        setStartDate(draft.startDate);
+        setEndDate(draft.endDate);
+        setLandSize(draft.landSize);
+        setFrom(clock(draft.from) || (typeof draft.from === 'string' ? draft.from : ''));
+        setTo(clock(draft.to) || (typeof draft.to === 'string' ? draft.to : ''));
+        if (PAYMENT_METHODS.some(m => m.value === draft.paymentMethod)) {
+          setPaymentMethod(draft.paymentMethod);
+        }
+        setFarmLocation(typeof draft.farmLocation === 'string' ? draft.farmLocation : '');
+        const pin = draft.farmPoint;
+        setFarmPoint(hasPoint(pin) && Math.abs(pin.latitude) <= 90 && Math.abs(pin.longitude) <= 180
+          ? { latitude: Number(pin.latitude), longitude: Number(pin.longitude) } : null);
+        setDraftState(draft.version === 2 ? 'restored' : 'legacy');
+      } catch {
+        if (active) setDraftState('failed');
+      }
+    }
+    restore();
+    return () => { active = false; };
+  }, [draftKey]);
+
+  const writeDraft = async (remove = false) => {
+    if (draftLock.current || submissionLock.current || !equipment?.id) return;
+    draftLock.current = true;
+    setWriting(true);
+    try {
+      if (remove) {
+        await AsyncStorage.removeItem(draftKey);
+        setDraftState('empty');
+      } else {
+        const pin = hasPoint(farmPoint)
+          ? { latitude: Number(farmPoint.latitude), longitude: Number(farmPoint.longitude) } : null;
+        await AsyncStorage.setItem(draftKey, JSON.stringify({
+          version: 2, startDate, endDate, landSize, from, to, paymentMethod,
+          farmLocation, farmPoint: pin,
+        }));
+        setDraftState('saved');
+        Alert.alert(labels.saved, labels.note);
+      }
+    } catch {
+      Alert.alert(labels.failed);
+    } finally {
+      draftLock.current = false;
+      setWriting(false);
+    }
+  };
+
+  const selected = hourly ? slot(startDate, from, to) : null;
   const perAcre = pricingType === 'per_acre';
   const rate = Number(equipment?.price);
 
@@ -144,10 +215,10 @@ export default function BookingScreen({ route, navigation }) {
     acres > 0 &&
     acres <= 999999.99;
 
-  const quantity = hourly ? hours : perAcre ? acres : days;
+  const quantity = hourly ? selected.hours : perAcre ? acres : days;
 
   const estimatedTotal =
-    validRate && validDates && !startInPast && validAcres
+    validRate && validDates && !startInPast && validAcres && !selected?.error
       ? Number((rate * quantity).toFixed(2))
       : null;
 
@@ -158,7 +229,7 @@ export default function BookingScreen({ route, navigation }) {
     estimatedTotal < 1e10;
 
   const handleBooking = async () => {
-    if (submissionLock.current) return;
+    if (submissionLock.current || draftLock.current) return;
 
     if (!equipment?.id) {
       Alert.alert(
@@ -193,6 +264,12 @@ export default function BookingScreen({ route, navigation }) {
       return;
     }
 
+    const checked = hourly ? slot(startDate, from, to) : null;
+    if (checked?.error) {
+      Alert.alert(uiText('screenTimeSlotIstSameDate'), uiText(checked.error));
+      return;
+    }
+
     if (!validAcres) {
       Alert.alert(
         'Invalid acreage',
@@ -224,7 +301,7 @@ export default function BookingScreen({ route, navigation }) {
 
     try {
       response = await bookingService.createBooking({
-        ...(hourly ? {start_time:from,end_time:to} : {}),
+        ...(hourly ? {start_time:checked.start,end_time:checked.end} : {}),
         equipment_id: equipment.id,
         start_date: startDate,
         end_date: endDate,
@@ -274,6 +351,11 @@ export default function BookingScreen({ route, navigation }) {
       booking,
     });
   };
+
+  // Mount the location picker only after its saved coordinates are available.
+  if (draftState === 'loading') {
+    return <SafeAreaView style={styles.safe}><ActivityIndicator size="large" color="#236537" /></SafeAreaView>;
+  }
 
   if (!equipment) {
     return (
@@ -341,37 +423,39 @@ export default function BookingScreen({ route, navigation }) {
           <View style={styles.card}>
             <Text style={styles.title}>{uiText("screenBookingDetails")} </Text>
 
-            <Text style={styles.label}>{uiText("screenStartDateYyyyMmDd")} </Text>
-
-            <TextInput
-              style={styles.input}
-              value={startDate}
-              onChangeText={setStartDate}
-              placeholder={uiText("screenYyyyMmDd")}
-              placeholderTextColor="#888888"
-              maxLength={10}
-              autoCorrect={false}
-              autoCapitalize="none"
-              editable={!submitting}
-            />
-
-            <Text style={styles.label}>{uiText("screenEndDateYyyyMmDd")} </Text>
-
-            <TextInput
-              style={styles.input}
-              value={endDate}
-              onChangeText={setEndDate}
-              placeholder={uiText("screenYyyyMmDd")}
-              placeholderTextColor="#888888"
-              maxLength={10}
-              autoCorrect={false}
-              autoCapitalize="none"
-              editable={!submitting}
-            />
-
-            {hourly && <View><Text style={styles.label}>{uiText("screenTimeSlotIstSameDate")}</Text>
-              <TextInput style={styles.input} accessibilityLabel={uiText("screenStartTime")} value={from} onChangeText={setFrom} placeholder={uiText("screen0900")}/>
-              <TextInput style={styles.input} accessibilityLabel={uiText("screenEndTime")} value={to} onChangeText={setTo} placeholder={uiText("screen1000")}/></View>}
+            {draftState !== 'empty' && <View>
+              <Text style={draftState === 'failed' ? styles.validation : styles.rate}>
+                {draftState === 'legacy' ? labels.restored : labels[draftState]}
+              </Text>
+              {draftState !== 'failed' && <Text style={styles.hint}>
+                {draftState === 'legacy' ? labels.legacy : labels.note}
+              </Text>}
+              <TouchableOpacity disabled={submitting || writing} onPress={() =>
+                Alert.alert(labels.remove, labels.confirm, [
+                  { text: uiText('screenCancel'), style: 'cancel' },
+                  { text: labels.remove, style: 'destructive', onPress: () => writeDraft(true) },
+                ])}>
+                <Text style={{color:'#95362d', paddingVertical:12}}>{labels.remove}</Text>
+              </TouchableOpacity>
+            </View>}
+            <BookingPicker label={uiText(hourly ? 'slotDate' : 'slotStart')}
+              min={todayString()} value={startDate} disabled={submitting}
+              onChange={date => {
+                setStartDate(date);
+                if (!rangeEnd || rangeEnd < date) setEndDate(date);
+              }} />
+            {!hourly && <BookingPicker label={uiText('slotEnd')}
+              min={start && !startInPast ? startDate : todayString()}
+              value={endDate} onChange={setEndDate} disabled={submitting} />}
+            {hourly && <>
+              <Text style={styles.label}>{uiText('screenTimeSlotIstSameDate')}</Text>
+              <BookingPicker time label={uiText('screenStartTime')} value={from}
+                onChange={setFrom} disabled={submitting} />
+              <BookingPicker time label={uiText('screenEndTime')} value={to}
+                onChange={setTo} disabled={submitting} />
+              {validDates && !startInPast && selected.error &&
+                <Text style={styles.validation}>{uiText(selected.error)}</Text>}
+            </>}
             {!validDates && (
               <Text style={styles.validation}>{uiText("screenEnterValidDatesTheEndDateCannot")} </Text>
             )}
@@ -493,7 +577,7 @@ export default function BookingScreen({ route, navigation }) {
 
             <View style={styles.billRow}>
               <Text style={styles.bodyText}>
-                {hourly ? 'Hours' : perAcre ? 'Acres' : 'Booking days'}
+                {uiText(hourly ? 'slotHours' : perAcre ? 'slotAcres' : 'slotDays')}
               </Text>
 
               <Text style={styles.billValue}>
@@ -501,8 +585,8 @@ export default function BookingScreen({ route, navigation }) {
                   ? validAcres
                     ? acres
                     : '—'
-                  : validDates
-                    ? quantity
+                  : validDates && !selected?.error
+                    ? Number(quantity.toFixed(4))
                     : '—'}
               </Text>
             </View>
@@ -530,7 +614,7 @@ export default function BookingScreen({ route, navigation }) {
               submitting && styles.disabled,
             ]}
             onPress={handleBooking}
-            disabled={submitting}
+            disabled={submitting || writing}
           >
             {submitting ? (
               <ActivityIndicator color="#FFFFFF" />
@@ -543,7 +627,7 @@ export default function BookingScreen({ route, navigation }) {
             )}
           </TouchableOpacity>
 
-          <TouchableOpacity disabled={submitting} onPress={saveDraft}><Text style={styles.label}>{uiText("screenSaveBookingDraft")}</Text></TouchableOpacity>
+          <TouchableOpacity disabled={submitting || writing} onPress={() => writeDraft()}><Text style={styles.label}>{uiText("screenSaveBookingDraft")}</Text></TouchableOpacity>
           <Text style={styles.footerNote}>{uiText("screenYouCanCancelAPendingRequestFrom")}{'\n'}{uiText("screenYourRequestBecomesAcceptedOnlyAfterThe")} </Text>
         </ScrollView>
       </KeyboardAvoidingView>

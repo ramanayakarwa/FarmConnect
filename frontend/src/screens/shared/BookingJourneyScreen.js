@@ -187,7 +187,7 @@ function BookingItem({
 
   return (
     <View style={styles.card}>
-      <BookingExtras booking={booking}/>
+      <BookingExtras key={booking.id} booking={booking}/>
       {provider&&<TouchableOpacity style={styles.outlineButton} onPress={()=>directions({latitude:booking.farm_latitude,longitude:booking.farm_longitude},booking.farm_location).catch(e=>Alert.alert('Maps',e.message))}><Text>{uiText("screenDirectionsToFarm")}</Text></TouchableOpacity>}
       <Text style={styles.bookingId}>{uiText("screenBooking")}{booking.id}
       </Text>
