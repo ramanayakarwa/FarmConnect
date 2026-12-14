@@ -1,3 +1,4 @@
+import {useTranslation} from 'react-i18next';
 import React from 'react';
 
 import {
@@ -17,6 +18,7 @@ import ProfileScreen from '../screens/shared/ProfileScreen';
 const Tab = createBottomTabNavigator();
 
 export default function FarmerTabNavigator() {
+  const {t}=useTranslation();
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
@@ -75,16 +77,19 @@ export default function FarmerTabNavigator() {
     >
       <Tab.Screen
         name="Home"
+        options={{tabBarLabel:t('navHome',{defaultValue:'Home'})}}
         component={HomeScreen}
       />
 
       <Tab.Screen
         name="My Bookings"
+        options={{tabBarLabel:t('myBookings',{defaultValue:'My Bookings'})}}
         component={BookingStatusScreen}
       />
 
       <Tab.Screen
         name="Profile"
+        options={{tabBarLabel:t('profile',{defaultValue:'Profile'})}}
         component={ProfileScreen}
       />
     </Tab.Navigator>

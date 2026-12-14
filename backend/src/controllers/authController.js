@@ -33,6 +33,7 @@ const safeUser = (user) => ({
   name: user.name,
   email: user.email,
   phone: user.phone,
+  privacy_version:user.privacy_version || null,
   role: user.role,
   is_admin:user.is_admin===true,
 });
@@ -60,6 +61,7 @@ const register = async (req, res, next) => {
       });
     }
 
+    if(req.body.privacy_version!=='2026-12-v1')return res.status(400).json({success:false,message:'Accept the privacy notice to register.'});
     // Validate role
     if (!['farmer', 'provider'].includes(role)) {
       return res.status(400).json({
@@ -139,11 +141,11 @@ const register = async (req, res, next) => {
     // Insert user
     const result = await pool.query(
       `INSERT INTO users
-        (name, email, phone, password, role)
+        (name, email, phone, password, role,privacy_version,privacy_accepted_at)
        VALUES
-        ($1, $2, $3, $4, $5)
+        ($1, $2, $3, $4, $5,'2026-12-v1',now())
        RETURNING
-        id, name, email, phone, role, created_at`,
+        id, name, email, phone, role, privacy_version, created_at`,
       [
         cleanName,
         cleanEmail,
@@ -361,7 +363,7 @@ const updateProfile = async (
            email,
            phone,
            role,
-           is_admin`,
+           is_admin, privacy_version`,
         [
           cleanName,
           cleanEmail,

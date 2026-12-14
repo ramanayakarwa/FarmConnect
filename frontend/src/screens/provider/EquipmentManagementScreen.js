@@ -1,20 +1,21 @@
+import uiI18n from '../../i18n/index';
+const uiText = key => uiI18n.t(key);
 import React, {
   useCallback,
   useRef,
   useState,
 } from 'react';
 
-import {
-  View,
+import {View,
   Text,
   FlatList,
   TouchableOpacity,
   SafeAreaView,
   Switch,
   ActivityIndicator,
-  Alert,
-  StyleSheet,
-} from 'react-native';
+  
+  StyleSheet} from 'react-native';
+import {Alert} from '../../components/appAlert';
 
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
@@ -28,7 +29,7 @@ const formatRate = (equipment) => {
   const unit =
     equipment.pricing_type === 'per_acre'
       ? 'acre'
-      : equipment.pricing_type === 'per_day'
+      : equipment.pricing_type === 'per_hour' ? 'hour' : equipment.pricing_type === 'per_day'
         ? 'day'
         : null;
 
@@ -243,20 +244,16 @@ export default function EquipmentManagementScreen({
         </View>
 
         <View style={styles.statistics}>
-          <Text style={styles.statText}>
-            Total bookings: {item.total_bookings ?? 0}
+          <Text style={styles.statText}>{uiText("screenTotalBookings")} {item.total_bookings ?? 0}
           </Text>
 
-          <Text style={styles.statText}>
-            Active bookings: {item.active_bookings ?? 0}
+          <Text style={styles.statText}>{uiText("screenActiveBookings")} {item.active_bookings ?? 0}
           </Text>
         </View>
 
         <View style={styles.availabilityRow}>
           <View style={styles.availabilityDetails}>
-            <Text style={styles.label}>
-              Available for new bookings
-            </Text>
+            <Text style={styles.label}>{uiText("screenAvailableForNewBookings")} </Text>
 
             <Text
               style={[
@@ -298,10 +295,7 @@ export default function EquipmentManagementScreen({
           />
         </View>
 
-        <Text style={styles.note}>
-          Switching OFF stops new bookings. Existing
-          bookings remain in Booking Requests.
-        </Text>
+        <Text style={styles.note}>{uiText("screenSwitchingOffStopsNewBookingsExistingBookings")} </Text>
 
         <TouchableOpacity
           style={[
@@ -317,9 +311,7 @@ export default function EquipmentManagementScreen({
             color="#2E7D32"
           />
 
-          <Text style={styles.editText}>
-            Edit Equipment
-          </Text>
+          <Text style={styles.editText}>{uiText("screenEditEquipment")} </Text>
         </TouchableOpacity>
       </View>
     );
@@ -328,13 +320,9 @@ export default function EquipmentManagementScreen({
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.header}>
-        <Text style={styles.heading}>
-          My Equipment
-        </Text>
+        <Text style={styles.heading}>{uiText("screenMyEquipment")} </Text>
 
-        <Text style={styles.subtitle}>
-          Manage rental rates and availability.
-        </Text>
+        <Text style={styles.subtitle}>{uiText("screenManageRentalRatesAndAvailability")} </Text>
 
         <TouchableOpacity
           style={[
@@ -350,9 +338,7 @@ export default function EquipmentManagementScreen({
             color="#FFFFFF"
           />
 
-          <Text style={styles.addText}>
-            Add Equipment
-          </Text>
+          <Text style={styles.addText}>{uiText("screenAddEquipment")} </Text>
         </TouchableOpacity>
       </View>
 
@@ -366,9 +352,7 @@ export default function EquipmentManagementScreen({
             onPress={loadEquipment}
             disabled={loading || savingId !== null}
           >
-            <Text style={styles.retryText}>
-              Refresh Equipment
-            </Text>
+            <Text style={styles.retryText}>{uiText("screenRefreshEquipment144")} </Text>
           </TouchableOpacity>
         </View>
       )}

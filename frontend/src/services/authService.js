@@ -1,3 +1,5 @@
+import {tokenStore} from './tokenStore';
+import {disablePush} from './devicePush';
 import api from './api';
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -19,10 +21,7 @@ const authService = {
       response?.token &&
       response?.user
     ) {
-      await AsyncStorage.setItem(
-        'token',
-        response.token
-      );
+      await tokenStore.write(response.token);
 
       await AsyncStorage.setItem(
         'user',
@@ -48,10 +47,7 @@ const authService = {
       response?.token &&
       response?.user
     ) {
-      await AsyncStorage.setItem(
-        'token',
-        response.token
-      );
+      await tokenStore.write(response.token);
 
       await AsyncStorage.setItem(
         'user',
@@ -106,9 +102,8 @@ const authService = {
   // ==========================================================
 
   logout: async () => {
-    await AsyncStorage.removeItem(
-      'token'
-    );
+    try { await disablePush(); } catch { /* Logout also works offline. Alerts carry no personal content. */ }
+    await tokenStore.clear();
 
     await AsyncStorage.removeItem(
       'user'
@@ -125,7 +120,7 @@ const authService = {
         'user'
       );
 
-    return user
+    return user && await tokenStore.read()
       ? JSON.parse(user)
       : null;
   },

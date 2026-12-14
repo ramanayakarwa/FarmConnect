@@ -39,7 +39,7 @@ function todayInIndia() {
 
 // Calculate a quote for a NEW booking.
 // Existing bookings must retain their stored total_amount.
-function quote(equipment, start, end, land) {
+function quote(equipment, start, end, land, from, to) {
   const startDate = date(start);
   const endDate = date(end);
 
@@ -63,7 +63,7 @@ function quote(equipment, start, end, land) {
   }
 
   if (
-    !['per_acre', 'per_day'].includes(
+    !['per_acre', 'per_day', 'per_hour'].includes(
       equipment.pricing_type
     )
   ) {
@@ -82,10 +82,23 @@ function quote(equipment, start, end, land) {
     );
   }
 
-  const quantity =
+  let hours;
+  if (equipment.pricing_type === 'per_hour') {
+    const clock = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+    if (start !== end || !clock.test(from) || !clock.test(to) || from >= to)
+      throw new Error('Choose a same-day time slot in HH:MM format (India time).');
+    if (Date.parse(start + 'T' + from + ':00+05:30') <= Date.now())
+      throw new Error('Choose a future time slot.');
+    const minutes = time => Number(time.slice(0,2))*60 + Number(time.slice(3));
+    hours = (minutes(to)-minutes(from))/60;
+  } else if (from != null || to != null) {
+    throw new Error('Times apply only to hourly rentals.');
+  }
+
+  const quantity = hours ?? (
     equipment.pricing_type === 'per_acre'
       ? acres
-      : (endDate - startDate) / 86400000 + 1;
+      : (endDate - startDate) / 86400000 + 1);
 
   const total = Number(
     (rate * quantity).toFixed(2)

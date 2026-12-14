@@ -1,3 +1,5 @@
+import uiI18n from '../../i18n/index';
+const uiText = key => uiI18n.t(key);
 import React from 'react';
 import {
   View,
@@ -22,7 +24,7 @@ export default function LanguageScreen({ onLanguageSelected }) {
         onLanguageSelected();
       }
     } catch (error) {
-      console.log('LANGUAGE SELECTION ERROR:', error);
+      
     }
   };
 
@@ -34,9 +36,7 @@ export default function LanguageScreen({ onLanguageSelected }) {
         <Text style={styles.logo}>🚜</Text>
 
         {/* APP NAME */}
-        <Text style={styles.title}>
-          FarmConnect
-        </Text>
+        <Text style={styles.title}>{uiText("screenFarmconnect")} </Text>
 
         {/* SELECT LANGUAGE */}
         <Text style={styles.subtitle}>
@@ -51,9 +51,7 @@ export default function LanguageScreen({ onLanguageSelected }) {
         >
           <Text style={styles.flag}>🇬🇧</Text>
 
-          <Text style={styles.languageText}>
-            English
-          </Text>
+          <Text style={styles.languageText}>{uiText("screenEnglish")} </Text>
         </TouchableOpacity>
 
         {/* HINDI */}

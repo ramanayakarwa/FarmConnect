@@ -17,7 +17,7 @@ const attachImageUrl = (row, req) => {
   return {
     ...row,
     equipment_image:
-      `${req.protocol}://${req.get('host')}${match[1]}`,
+      `${process.env.PUBLIC_API_ORIGIN || ((process.env.VERCEL?'https':req.protocol)+'://'+req.get('host'))}${match[1]}`,
   };
 };
 
@@ -174,7 +174,7 @@ const createBooking = async (req, res, next) => {
         equipment,
         start_date,
         end_date,
-        land_size
+        land_size, req.body.start_time, req.body.end_time
       );
     } catch (error) {
       await client.query('ROLLBACK');
@@ -185,7 +185,7 @@ const createBooking = async (req, res, next) => {
       });
     }
 
-    await assertAvailable(client,equipment_id,start_date,end_date);
+    await assertAvailable(client,equipment_id,start_date,end_date,0,req.body.start_time,req.body.end_time);
     const result = await client.query(
       `
         INSERT INTO bookings (
@@ -200,7 +200,7 @@ const createBooking = async (req, res, next) => {
           payment_method,
           payment_status,
           service_status,
-          farm_location, farm_latitude, farm_longitude, equipment_name_snapshot, rate_snapshot,
+          farm_location, farm_latitude, farm_longitude, equipment_name_snapshot, rate_snapshot,start_time,end_time,cancellation_policy,
           status
         )
         VALUES (
@@ -208,7 +208,7 @@ const createBooking = async (req, res, next) => {
           $6, $7, $8, $9,
           'pending',
           'pending',
-          $10, $11, $12, $13, $14,
+          $10, $11, $12, $13, $14, $15, $16, 'pending-only-v1',
           'pending'
         )
         RETURNING *
@@ -223,7 +223,7 @@ const createBooking = async (req, res, next) => {
         equipment.pricing_type,
         payment_timing,
         payment_method,
-        farm_location.trim(), point.latitude, point.longitude,equipment.name,equipment.price,
+        farm_location.trim(), point.latitude, point.longitude,equipment.name,equipment.price,req.body.start_time||null,req.body.end_time||null,
       ]
     );
 
@@ -384,8 +384,9 @@ const updateBooking = async (req, res, next) => {
     if (req.body.status === 'accepted') {
       if (!locked.rows[0]?.availability) throw Object.assign(new Error('Equipment is unavailable.'),{status:409});
       const b=result.rows[0];
+      if(b.start_time && Date.parse(b.start_date+'T'+b.start_time+'+05:30')<=Date.now())throw Object.assign(new Error('The time slot has already started.'),{status:409});
       if(String(b.start_date).slice(0,10)<todayInIndia()) throw Object.assign(new Error('This request starts in the past. Ask the farmer to create a new request.'),{status:409});
-      await assertAvailable(client,b.equipment_id,b.start_date,b.end_date,b.id);
+      await assertAvailable(client,b.equipment_id,b.start_date,b.end_date,b.id,b.start_time,b.end_time);
     }
 
     // Column names come only from our workflow helper.

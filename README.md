@@ -1,81 +1,17 @@
+# FarmConnect release
+
+Start with [the Windows and deployment guide](docs/DEPLOY_THIS_ZIP.md). It covers the Neon migration, Brevo, Vercel, phone notifications, tests and offline behaviour.
+
 # FarmConnect – Full Stack Equipment Rental Platform MVP
 
 FarmConnect is an agricultural equipment rental platform built using **React Native (Expo)**, **Node.js (Express)**, and **PostgreSQL**.
 
 ---
 
-## Folder Structure
+## Testing the integrated release
 
-```
-FarmConnect/
-├── frontend/    # React Native Expo Mobile App
-└── backend/     # Node.js/Express REST API Server
-```
+Based on feature/farmconnect-completion at e6d46a50. The app requires EXPO_PUBLIC_API_URL ending in /api. Use a preview API and a separate database branch. Register test accounts for both roles. Do not load seed data into an existing database.
 
----
+Run npm ci and npm test in backend. The concurrent approval test needs FARMCONNECT_TEST_DATABASE_URL pointing to a disposable PostgreSQL database. Run node --test test/bookingMerge.test.mjs in frontend with Node 24 to exercise refresh handling.
 
-## 🚀 Frontend Setup (React Native Expo)
-
-1. Open your terminal and navigate to the frontend directory:
-   ```bash
-   cd frontend
-   ```
-2. Install all dependencies:
-   ```bash
-   npm install
-   ```
-3. Run the application:
-   ```bash
-   npx expo start
-   ```
-
-*Note:* By default, the application runs on **dummy data** (configured in `frontend/src/services/`) so it works immediately. You can switch to the live backend integration by setting `USE_DUMMY = false` in the service files once your backend server is active.
-
----
-
-## ⚙️ Backend Setup (Node.js + PostgreSQL)
-
-1. Open another terminal and navigate to the backend directory:
-   ```bash
-   cd backend
-   ```
-2. Install the backend dependencies:
-   ```bash
-   npm install
-   ```
-3. Create the database in PostgreSQL:
-   ```sql
-   CREATE DATABASE farmconnect_db;
-   ```
-4. Load the database schema and seed data:
-   ```bash
-   psql -U postgres -d farmconnect_db -f src/database/schema.sql
-   ```
-   ```bash
-   psql -U postgres -d farmconnect_db -f src/database/seed.sql
-   ```
-5. Configure your environmental variables in the `.env` file (ensure the `DB_PASSWORD` matches your local PostgreSQL setup).
-6. Start the server in development mode:
-   ```bash
-   npm run dev
-   ```
-
----
-
-## 🎨 Color Palette & Design
-- **Primary Green:** `#2E7D32`
-- **Soil Brown:** `#8D6E63`
-- **Background Cream:** `#F5F5DC`
-
----
-
-## 🚜 Default Login Accounts (Demo)
-Use these credentials to test the dashboard flows:
-
-- **Farmer Flow:**
-  - Email: `amit@farmer.com`
-  - Password: `any` (or `password123`)
-
-- **Provider Flow:**
-  - Email: `rajesh@provider.com`
-  - Password: `any` (or `password123`)
+The older COVERAGE and TEST_RESULTS documents describe earlier milestones. See docs/INTEGRATION.md for current checks.

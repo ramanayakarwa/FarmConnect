@@ -1,3 +1,5 @@
+import uiI18n from '../../i18n/index';
+const uiText = key => uiI18n.t(key);
 import React from 'react';
 
 import {
@@ -77,22 +79,15 @@ export default function BookingConfirmationScreen({
     return (
       <SafeAreaView style={styles.safe}>
         <View style={styles.missingContainer}>
-          <Text style={styles.heading}>
-            Booking details unavailable
-          </Text>
+          <Text style={styles.heading}>{uiText("screenBookingDetailsUnavailable")} </Text>
 
-          <Text style={styles.subtitle}>
-            Check My Bookings before submitting
-            another request.
-          </Text>
+          <Text style={styles.subtitle}>{uiText("screenCheckMyBookingsBeforeSubmittingAnotherRequest")} </Text>
 
           <TouchableOpacity
             style={styles.primaryButton}
             onPress={() => openTab('My Bookings')}
           >
-            <Text style={styles.primaryText}>
-              Open My Bookings
-            </Text>
+            <Text style={styles.primaryText}>{uiText("screenOpenMyBookings")} </Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -150,7 +145,7 @@ export default function BookingConfirmationScreen({
   const pricingUnit =
     booking.pricing_type === 'per_acre'
       ? 'Per Acre'
-      : booking.pricing_type === 'per_day'
+      : booking.pricing_type === 'per_hour' ? ('Per Hour · ' + booking.start_time.slice(0,5) + '–' + booking.end_time.slice(0,5) + ' IST') : booking.pricing_type === 'per_day'
         ? 'Per Day'
         : 'Not specified';
 
@@ -173,26 +168,17 @@ export default function BookingConfirmationScreen({
           />
         </View>
 
-        <Text style={styles.heading}>
-          Booking Request Saved
-        </Text>
+        <Text style={styles.heading}>{uiText("screenBookingRequestSaved")} </Text>
 
-        <Text style={styles.subtitle}>
-          Your request has been recorded. Track
-          provider approval and service progress in
-          My Bookings.
-        </Text>
+        <Text style={styles.subtitle}>{uiText("screenYourRequestHasBeenRecordedTrackProvider")} </Text>
 
         <View style={styles.bookingBadge}>
-          <Text style={styles.bookingBadgeText}>
-            Booking #{booking.id}
+          <Text style={styles.bookingBadgeText}>{uiText("screenBooking")}{booking.id}
           </Text>
         </View>
 
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>
-            Booking Details
-          </Text>
+          <Text style={styles.sectionTitle}>{uiText("screenBookingDetails")} </Text>
 
           <DetailRow
             label="Equipment"
@@ -232,9 +218,7 @@ export default function BookingConfirmationScreen({
           />
 
           <View style={styles.totalRow}>
-            <Text style={styles.totalLabel}>
-              Booking Amount
-            </Text>
+            <Text style={styles.totalLabel}>{uiText("screenBookingAmount")} </Text>
 
             <Text style={styles.totalAmount}>
               {formattedAmount}
@@ -243,9 +227,7 @@ export default function BookingConfirmationScreen({
         </View>
 
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>
-            Current Status
-          </Text>
+          <Text style={styles.sectionTitle}>{uiText("screenCurrentStatus")} </Text>
 
           <View style={styles.statusBox}>
             <Ionicons
@@ -260,23 +242,14 @@ export default function BookingConfirmationScreen({
           </View>
 
           {booking.status === 'pending' && (
-            <Text style={styles.note}>
-              Saving a request does not mean the
-              provider has accepted it yet.
-            </Text>
+            <Text style={styles.note}>{uiText("screenSavingARequestDoesNotMeanThe")} </Text>
           )}
 
-          <Text style={styles.note}>
-            This is the status returned when the
-            request was saved. Open My Bookings for
-            the latest updates.
-          </Text>
+          <Text style={styles.note}>{uiText("screenThisIsTheStatusReturnedWhenThe")} </Text>
         </View>
 
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>
-            Payment Details
-          </Text>
+          <Text style={styles.sectionTitle}>{uiText("screenPaymentDetails")} </Text>
 
           <DetailRow
             label="Payment timing"
@@ -294,19 +267,12 @@ export default function BookingConfirmationScreen({
           />
 
           {booking.payment_status !== 'paid' && (
-            <Text style={styles.note}>
-              This screen does not confirm a payment.
-              Arrange payment with the provider after
-              work completion. The provider records
-              receipt in the app.
-            </Text>
+            <Text style={styles.note}>{uiText("screenThisScreenDoesNotConfirmAPayment")} </Text>
           )}
         </View>
 
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>
-            Provider
-          </Text>
+          <Text style={styles.sectionTitle}>{uiText("screenProvider")} </Text>
 
           <DetailRow
             label="Name"
@@ -329,18 +295,14 @@ export default function BookingConfirmationScreen({
             color="#FFFFFF"
           />
 
-          <Text style={styles.primaryText}>
-            Track in My Bookings
-          </Text>
+          <Text style={styles.primaryText}>{uiText("screenTrackInMyBookings")} </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
           style={styles.secondaryButton}
           onPress={() => openTab('Home')}
         >
-          <Text style={styles.secondaryText}>
-            Back to Home
-          </Text>
+          <Text style={styles.secondaryText}>{uiText("screenBackToHome")} </Text>
         </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>

@@ -1,19 +1,20 @@
+import uiI18n from '../../i18n/index';
+const uiText = key => uiI18n.t(key);
 
 import React, { useState } from 'react';
 
-import {
-  View,
+import {View,
   Text,
   TextInput,
   TouchableOpacity,
   StyleSheet,
   SafeAreaView,
   ActivityIndicator,
-  Alert,
+  
   KeyboardAvoidingView,
   Platform,
-  ScrollView,
-} from 'react-native';
+  ScrollView} from 'react-native';
+import {Alert} from '../../components/appAlert';
 
 import { Ionicons } from '@expo/vector-icons';
 
@@ -51,8 +52,8 @@ export default function LoginScreen({ navigation }) {
         password
       );
 
-      console.log('LOGIN USER:', loggedInUser);
-      console.log('LOGIN ROLE:', loggedInUser?.role);
+      
+      
 
       // Check selected role against actual account role
       if (loggedInUser?.role !== role) {
@@ -82,7 +83,7 @@ export default function LoginScreen({ navigation }) {
       // provider → ProviderTabs
 
     } catch (e) {
-      console.log('LOGIN SCREEN ERROR:', e);
+      
 
       const message =
         e?.response?.data?.message ||
@@ -132,9 +133,7 @@ export default function LoginScreen({ navigation }) {
           <View style={styles.header}>
             <Text style={styles.logo}>🚜</Text>
 
-            <Text style={styles.appName}>
-              FarmConnect
-            </Text>
+            <Text style={styles.appName}>{uiText("screenFarmconnect")} </Text>
 
             <Text style={styles.tagline}>
               {t('tagline')}
@@ -373,9 +372,7 @@ export default function LoginScreen({ navigation }) {
                 disabled={loading}
                 style={styles.forgotPasswordButton}
               >
-                <Text style={styles.forgotPasswordText}>
-                  Forgot password?
-                </Text>
+                <Text style={styles.forgotPasswordText}>{uiText("screenForgotPassword")} </Text>
               </TouchableOpacity>
 
             </View>

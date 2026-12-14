@@ -1,3 +1,5 @@
+import uiI18n from '../i18n/index';
+const uiText = key => uiI18n.t(key);
 import React, {
   useCallback,
   useRef,
@@ -202,9 +204,7 @@ export default function NotificationInbox() {
           color="#2E7D32"
         />
 
-        <Text style={styles.heading}>
-          Notifications
-        </Text>
+        <Text style={styles.heading}>{uiText("screenNotifications")} </Text>
 
         {unreadCount > 0 && (
           <View style={styles.badge}>
@@ -215,16 +215,11 @@ export default function NotificationInbox() {
         )}
       </View>
 
-      <Text style={styles.description}>
-        Booking requests, service updates, payment
-        confirmations and feedback.
-      </Text>
+      <Text style={styles.description}>{uiText("screenBookingRequestsServiceUpdatesPaymentConfirmationsAnd")} </Text>
 
       <View style={styles.preferenceRow}>
         <View style={styles.preferenceText}>
-          <Text style={styles.preferenceTitle}>
-            Receive in-app notifications
-          </Text>
+          <Text style={styles.preferenceTitle}>{uiText("screenReceiveInAppNotifications")} </Text>
 
           <Text style={styles.hint}>
             {!loaded
@@ -244,19 +239,14 @@ export default function NotificationInbox() {
             true: '#A5D6A7',
           }}
           thumbColor={enabled ? '#2E7D32' : '#F4F4F4'}
-          accessibilityLabel="Receive in-app notifications"
+          accessibilityLabel={uiText("screenReceiveInAppNotifications")}
         />
       </View>
 
-      <Text style={styles.hint}>
-        These updates appear inside the app. Background
-        push alerts are not enabled.
-      </Text>
+      <Text style={styles.hint}>{uiText("screenTheseUpdatesAppearInsideTheAppBackground")} </Text>
 
       {loaded && !enabled && (
-        <Text style={styles.pausedText}>
-          Existing notifications remain available below.
-        </Text>
+        <Text style={styles.pausedText}>{uiText("screenExistingNotificationsRemainAvailableBelow")} </Text>
       )}
 
       {!!error && (
@@ -279,9 +269,7 @@ export default function NotificationInbox() {
             color="#2E7D32"
           />
 
-          <Text style={styles.actionText}>
-            Refresh
-          </Text>
+          <Text style={styles.actionText}>{uiText("screenRefresh")} </Text>
         </TouchableOpacity>
 
         {unreadCount > 0 && (
@@ -296,9 +284,7 @@ export default function NotificationInbox() {
               color="#2E7D32"
             />
 
-            <Text style={styles.actionText}>
-              Mark all as read
-            </Text>
+            <Text style={styles.actionText}>{uiText("screenMarkAllAsRead")} </Text>
           </TouchableOpacity>
         )}
       </View>
@@ -317,9 +303,7 @@ export default function NotificationInbox() {
         !loading &&
         !error &&
         notifications.length === 0 && (
-          <Text style={styles.emptyText}>
-            No notifications yet.
-          </Text>
+          <Text style={styles.emptyText}>{uiText("screenNoNotificationsYet")} </Text>
         )}
 
       {notifications.map((item) => {
@@ -354,11 +338,7 @@ export default function NotificationInbox() {
       })}
 
       {notifications.length > 0 && (
-        <Text style={styles.bottomNote}>
-          Showing up to 100 recent notifications.
-          Booking details are available in your
-          bookings tab.
-        </Text>
+        <Text style={styles.bottomNote}>{uiText("screenShowingUpTo100RecentNotificationsBooking")} </Text>
       )}
     </View>
   );

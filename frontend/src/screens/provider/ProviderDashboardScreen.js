@@ -4,16 +4,15 @@ import React, {
   useState,
 } from 'react';
 
-import {
-  View,
+import {View,
   Text,
   StyleSheet,
   ScrollView,
   RefreshControl,
   TouchableOpacity,
-  Alert,
-  ActivityIndicator,
-} from 'react-native';
+  
+  ActivityIndicator} from 'react-native';
+import {Alert} from '../../components/appAlert';
 
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -123,12 +122,7 @@ export default function ProviderDashboardScreen({
           return;
         }
 
-        console.log(
-          'PROVIDER DASHBOARD ERROR:',
-          error?.response?.data ||
-            error?.message ||
-            error
-        );
+        
 
         Alert.alert(
           t('error'),
@@ -200,10 +194,7 @@ export default function ProviderDashboardScreen({
 
               await logout();
             } catch (error) {
-              console.log(
-                'LOGOUT ERROR:',
-                error?.message || error
-              );
+              
 
               if (
                 !authStateRef.current

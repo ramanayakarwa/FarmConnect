@@ -1,20 +1,21 @@
+import uiI18n from '../../i18n/index';
+const uiText = key => uiI18n.t(key);
 import React, {
   useCallback,
   useRef,
   useState,
 } from 'react';
 
-import {
-  View,
+import {View,
   Text,
   TextInput,
   TouchableOpacity,
   FlatList,
   SafeAreaView,
   ActivityIndicator,
-  Alert,
-  StyleSheet,
-} from 'react-native';
+  
+  StyleSheet} from 'react-native';
+import {Alert} from '../../components/appAlert';
 
 import BookingExtras from '../../components/BookingExtras';
 import {mergeBooking, mergeBookings} from '../../utils/bookingMerge';
@@ -187,9 +188,8 @@ function BookingItem({
   return (
     <View style={styles.card}>
       <BookingExtras booking={booking}/>
-      {provider&&<TouchableOpacity style={styles.outlineButton} onPress={()=>directions({latitude:booking.farm_latitude,longitude:booking.farm_longitude},booking.farm_location).catch(e=>Alert.alert('Maps',e.message))}><Text>Directions to farm</Text></TouchableOpacity>}
-      <Text style={styles.bookingId}>
-        Booking #{booking.id}
+      {provider&&<TouchableOpacity style={styles.outlineButton} onPress={()=>directions({latitude:booking.farm_latitude,longitude:booking.farm_longitude},booking.farm_location).catch(e=>Alert.alert('Maps',e.message))}><Text>{uiText("screenDirectionsToFarm")}</Text></TouchableOpacity>}
+      <Text style={styles.bookingId}>{uiText("screenBooking")}{booking.id}
       </Text>
 
       <Text style={styles.equipmentName}>
@@ -197,33 +197,27 @@ function BookingItem({
       </Text>
 
       <Text style={styles.info}>
-        {provider ? 'Farmer' : 'Provider'}:{' '}
+        {provider ? 'Farmer' : uiText("screenProvider")}:{' '}
         {contactName || 'Not provided'}
       </Text>
 
-      <Text style={styles.info}>
-        Phone: {contactPhone || 'Not provided'}
+      <Text style={styles.info}>{uiText("screenPhone")} {contactPhone || 'Not provided'}
       </Text>
 
-      <Text style={styles.info}>
-        Dates: {dateLabel(booking.start_date)} →{' '}
+      <Text style={styles.info}>{uiText("screenDates")} {dateLabel(booking.start_date)} →{' '}
         {dateLabel(booking.end_date)}
       </Text>
 
-      <Text style={styles.info}>
-        Farm: {booking.farm_location || 'Not provided'}
+      <Text style={styles.info}>{uiText("screenFarm")} {booking.farm_location || 'Not provided'}
       </Text>
 
-      <Text style={styles.info}>
-        Land: {booking.land_size ?? '—'} acres
-      </Text>
+      <Text style={styles.info}>{uiText("screenLand")} {booking.land_size ?? '—'} {uiText("screenAcres")} </Text>
 
-      <Text style={styles.info}>
-        Pricing:{' '}
+      <Text style={styles.info}>{uiText("screenPricing")}{' '}
         {booking.pricing_type === 'per_acre'
-          ? 'Per Acre'
-          : booking.pricing_type === 'per_day'
-            ? 'Per Day'
+          ? uiText("screenPerAcre")
+          : booking.pricing_type === 'per_hour' ? ('Per Hour · ' + booking.start_time.slice(0,5) + '–' + booking.end_time.slice(0,5) + ' IST') : booking.pricing_type === 'per_day'
+            ? uiText("screenPerDay")
             : 'Not specified'}
       </Text>
 
@@ -247,8 +241,7 @@ function BookingItem({
         </Text>
       </View>
 
-      <Text style={styles.info}>
-        Payment timing:{' '}
+      <Text style={styles.info}>{uiText("screenPaymentTiming159")}{' '}
         {booking.payment_timing === 'pay_later'
           ? 'Pay Later'
           : booking.payment_timing === 'pay_now'
@@ -256,15 +249,13 @@ function BookingItem({
             : 'Not specified'}
       </Text>
 
-      <Text style={styles.info}>
-        Payment method:{' '}
+      <Text style={styles.info}>{uiText("screenPaymentMethod160")}{' '}
         {PAYMENT_METHODS[booking.payment_method] ||
           booking.payment_method ||
           'Not specified'}
       </Text>
 
-      <Text style={styles.info}>
-        Payment status:{' '}
+      <Text style={styles.info}>{uiText("screenPaymentStatus")}{' '}
         {paid
           ? 'Received'
           : booking.payment_status === 'pending'
@@ -274,8 +265,7 @@ function BookingItem({
 
       {!closed && (
         <View style={styles.timeline}>
-          <Text style={styles.sectionTitle}>
-            Current: {hasFeedback?'Feedback submitted':paid?'Payment received':LABELS[booking.status]||booking.status}
+          <Text style={styles.sectionTitle}>{uiText("screenCurrent")} {hasFeedback?'Feedback submitted':paid?'Payment received':LABELS[booking.status]||booking.status}
           </Text>
 
           {STAGES.map((stage, index) => (
@@ -298,8 +288,7 @@ function BookingItem({
               paid && styles.finishedStep,
             ]}
           >
-            {paid ? '✓' : '○'} Payment Received
-          </Text>
+            {paid ? '✓' : '○'} {uiText("screenPaymentReceived")} </Text>
 
           <Text
             style={[
@@ -307,8 +296,7 @@ function BookingItem({
               hasFeedback && styles.finishedStep,
             ]}
           >
-            {hasFeedback ? '✓' : '○'} Feedback
-          </Text>
+            {hasFeedback ? '✓' : '○'} {uiText("screenFeedback")} </Text>
         </View>
       )}
 
@@ -321,9 +309,7 @@ function BookingItem({
               confirmStatus('accepted', 'Accept request')
             }
           >
-            <Text style={styles.buttonText}>
-              Accept Request
-            </Text>
+            <Text style={styles.buttonText}>{uiText("screenAcceptRequest")} </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -336,9 +322,7 @@ function BookingItem({
               confirmStatus('rejected', 'Reject request')
             }
           >
-            <Text style={styles.outlineText}>
-              Reject Request
-            </Text>
+            <Text style={styles.outlineText}>{uiText("screenRejectRequest")} </Text>
           </TouchableOpacity>
         </View>
       )}
@@ -371,9 +355,7 @@ function BookingItem({
             confirmStatus('cancelled', 'Cancel request')
           }
         >
-          <Text style={styles.outlineText}>
-            Cancel Request
-          </Text>
+          <Text style={styles.outlineText}>{uiText("screenCancelRequest")} </Text>
         </TouchableOpacity>
       )}
 
@@ -383,28 +365,19 @@ function BookingItem({
           disabled={busy}
           onPress={confirmPayment}
         >
-          <Text style={styles.buttonText}>
-            Confirm Payment Received
-          </Text>
+          <Text style={styles.buttonText}>{uiText("screenConfirmPaymentReceived")} </Text>
         </TouchableOpacity>
       )}
 
       {!provider && completed && !paid && (
-        <Text style={styles.note}>
-          Work is completed. Arrange payment with the
-          provider using your selected method. The
-          provider will confirm receipt here.
-        </Text>
+        <Text style={styles.note}>{uiText("screenWorkIsCompletedArrangePaymentWithThe")} </Text>
       )}
 
       {hasFeedback && (
         <View style={styles.feedbackBox}>
-          <Text style={styles.sectionTitle}>
-            Farmer Feedback
-          </Text>
+          <Text style={styles.sectionTitle}>{uiText("screenFarmerFeedback")} </Text>
 
-          <Text style={styles.info}>
-            Rating: {booking.feedback_rating}/5
+          <Text style={styles.info}>{uiText("screenRating")} {booking.feedback_rating}/5
           </Text>
 
           {!!booking.feedback_text && (
@@ -417,9 +390,7 @@ function BookingItem({
 
       {!provider && completed && paid && !hasFeedback && (
         <View style={styles.feedbackBox}>
-          <Text style={styles.sectionTitle}>
-            Rate Your Experience
-          </Text>
+          <Text style={styles.sectionTitle}>{uiText("screenRateYourExperience")} </Text>
 
           <View style={styles.stars}>
             {[1, 2, 3, 4, 5].map((value) => (
@@ -442,7 +413,7 @@ function BookingItem({
 
           <TextInput
             style={styles.feedbackInput}
-            placeholder="Feedback (optional)"
+            placeholder={uiText("screenFeedbackOptional")}
             placeholderTextColor="#888888"
             value={feedback}
             onChangeText={setFeedback}
@@ -460,9 +431,7 @@ function BookingItem({
             disabled={busy}
             onPress={submitFeedback}
           >
-            <Text style={styles.buttonText}>
-              Submit Feedback
-            </Text>
+            <Text style={styles.buttonText}>{uiText("screenSubmitFeedback")} </Text>
           </TouchableOpacity>
         </View>
       )}
@@ -629,9 +598,7 @@ export default function BookingJourneyScreen() {
           {provider ? 'Booking Requests' : 'My Bookings'}
         </Text>
 
-        <Text style={styles.subtitle}>
-          Track service progress, payment and feedback.
-        </Text>
+        <Text style={styles.subtitle}>{uiText("screenTrackServiceProgressPaymentAndFeedback")} </Text>
       </View>
 
       <View style={styles.filters}>
@@ -668,9 +635,7 @@ export default function BookingJourneyScreen() {
             disabled={busy}
             onPress={() => loadBookings()}
           >
-            <Text style={styles.retryText}>
-              Refresh Bookings
-            </Text>
+            <Text style={styles.retryText}>{uiText("screenRefreshBookings")} </Text>
           </TouchableOpacity>
         </View>
       )}
@@ -678,7 +643,7 @@ export default function BookingJourneyScreen() {
       {busy && (
         <View style={styles.updating}>
           <ActivityIndicator color="#2E7D32" />
-          <Text>Updating booking…</Text>
+          <Text>{uiText("screenUpdatingBooking")}</Text>
         </View>
       )}
 

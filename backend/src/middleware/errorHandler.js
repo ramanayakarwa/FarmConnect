@@ -3,8 +3,8 @@
  * Must be registered AFTER all routes in server.js
  */
 const errorHandler = (err, req, res, next) => {
-  console.error('❌ Error:', err.message);
-  if (process.env.NODE_ENV === 'development') {
+  console.error('request_failed',req.requestId,err.status || err.code || 500);
+  if (['test','development'].includes(process.env.NODE_ENV)) {
     console.error(err.stack);
   }
 
@@ -52,7 +52,7 @@ const errorHandler = (err, req, res, next) => {
     message,
   };
 
-  if (process.env.NODE_ENV === 'development') {
+  if (['test','development'].includes(process.env.NODE_ENV)) {
     response.stack = err.stack;
   }
 

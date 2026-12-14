@@ -1,3 +1,5 @@
+import uiI18n from '../i18n/index';
+const uiText = key => uiI18n.t(key);
 import React, { useEffect, useState } from 'react';
 
 import {
@@ -42,7 +44,7 @@ export const EquipmentCard = ({
 
   const validPricingType =
     pricingType === 'per_acre' ||
-    pricingType === 'per_day';
+    ['per_day','per_hour'].includes(pricingType);
 
   const price = Number(equipment.price);
 
@@ -75,7 +77,7 @@ export const EquipmentCard = ({
   const unitLabel =
     pricingType === 'per_acre'
       ? 'acre'
-      : pricingType === 'per_day'
+      : pricingType === 'per_hour' ? 'hour' : pricingType === 'per_day'
         ? 'day'
         : '';
 
@@ -218,13 +220,11 @@ export const EquipmentCard = ({
                 <Text style={styles.pricingHint}>
                   {pricingType === 'per_acre'
                     ? 'Charged by acreage'
-                    : 'Charged by booking days'}
+                    : pricingType === 'per_hour' ? 'Charged by booking hours' : 'Charged by booking days'}
                 </Text>
               </>
             ) : (
-              <Text style={styles.invalidPrice}>
-                Price not configured
-              </Text>
+              <Text style={styles.invalidPrice}>{uiText("screenPriceNotConfigured")} </Text>
             )}
           </View>
 

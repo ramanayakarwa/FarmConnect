@@ -1,18 +1,20 @@
+import uiI18n from '../../i18n/index';
+const uiText = key => uiI18n.t(key);
+import * as ImagePicker from 'expo-image-picker';
 import React, { useRef, useState } from 'react';
 
-import {
-  View,
+import {View,
   Text,
   TextInput,
   TouchableOpacity,
   ScrollView,
   StyleSheet,
   SafeAreaView,
-  Alert,
+  
   KeyboardAvoidingView,
   Platform,
-  ActivityIndicator,
-} from 'react-native';
+  ActivityIndicator} from 'react-native';
+import {Alert} from '../../components/appAlert';
 
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
@@ -79,6 +81,15 @@ export default function AddEquipmentScreen({
   const [model,setModel]=useState(editItem?.model||'');
   const [hp,setHp]=useState(String(editItem?.horsepower||''));
   const [operator,setOperator]=useState(editItem?.operator_included===true);
+  const choosePhoto = async () => {
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsEditing:true,aspect:[4,3],quality:0.45,base64:true});
+      if (result.canceled) return;
+      const data = result.assets[0]?.base64;
+      if (!data || data.length > 700000 || !data.startsWith('/9j/')) throw new Error('Choose a smaller JPEG photo (up to 512 KB).');
+      setImage('data:image/jpeg;base64,' + data);
+    } catch (error) { Alert.alert('Photo',error.message); }
+  };
   const [submitting, setSubmitting] = useState(false);
   const submissionLock = useRef(false);
 
@@ -144,7 +155,7 @@ export default function AddEquipmentScreen({
     }
 
     if (
-      !['per_acre', 'per_day'].includes(pricingType)
+      !['per_acre', 'per_day', 'per_hour'].includes(pricingType)
     ) {
       Alert.alert(
         'Choose pricing',
@@ -174,7 +185,7 @@ export default function AddEquipmentScreen({
         location: location.trim(),
         latitude:point?.latitude??null,longitude:point?.longitude??null,
         district:district.trim(),state:stateName.trim(),model:model.trim(),horsepower:hp?Number(hp):null,operator_included:operator,
-        image: image.trim(),
+        ...(isEditing && image===editItem.image ? {} : {image:image.trim()}),
       };
 
       if (isEditing) {
@@ -231,7 +242,7 @@ export default function AddEquipmentScreen({
             onPress={() => navigation.goBack()}
             disabled={submitting}
             style={styles.backButton}
-            accessibilityLabel="Go back"
+            accessibilityLabel={uiText("screenGoBack58")}
           >
             <Ionicons
               name="arrow-back"
@@ -259,27 +270,21 @@ export default function AddEquipmentScreen({
           keyboardDismissMode="on-drag"
         >
           <View style={styles.card}>
-            <Text style={styles.sectionTitle}>
-              Equipment details
-            </Text>
+            <Text style={styles.sectionTitle}>{uiText("screenEquipmentDetails118")} </Text>
 
-            <Text style={styles.label}>
-              Equipment name
-            </Text>
+            <Text style={styles.label}>{uiText("screenEquipmentName")} </Text>
 
             <TextInput
               style={styles.input}
               value={name}
               onChangeText={setName}
-              placeholder="Example: Mahindra 475 DI Tractor"
+              placeholder={uiText("screenExampleMahindra475DiTractor")}
               placeholderTextColor="#888"
               maxLength={100}
               editable={!submitting}
             />
 
-            <Text style={styles.label}>
-              Category
-            </Text>
+            <Text style={styles.label}>{uiText("screenCategory")} </Text>
 
             <View style={styles.categoryList}>
               {categories.map((item) => {
@@ -312,9 +317,7 @@ export default function AddEquipmentScreen({
               })}
             </View>
 
-            <Text style={styles.label}>
-              Description
-            </Text>
+            <Text style={styles.label}>{uiText("screenDescription")} </Text>
 
             <TextInput
               style={[
@@ -323,7 +326,7 @@ export default function AddEquipmentScreen({
               ]}
               value={description}
               onChangeText={setDescription}
-              placeholder="Describe the equipment and what the rental includes."
+              placeholder={uiText("screenDescribeTheEquipmentAndWhatTheRental")}
               placeholderTextColor="#888"
               multiline
               textAlignVertical="top"
@@ -333,13 +336,9 @@ export default function AddEquipmentScreen({
           </View>
 
           <View style={styles.card}>
-            <Text style={styles.sectionTitle}>
-              Rental pricing
-            </Text>
+            <Text style={styles.sectionTitle}>{uiText("screenRentalPricing")} </Text>
 
-            <Text style={styles.hint}>
-              Choose how farmers will be charged.
-            </Text>
+            <Text style={styles.hint}>{uiText("screenChooseHowFarmersWillBeCharged")} </Text>
 
             <View style={styles.pricingRow}>
               {[
@@ -349,6 +348,8 @@ export default function AddEquipmentScreen({
                   icon: 'leaf-outline',
                 },
                 {
+                  value: 'per_hour', label: 'Per Hour', icon: 'time-outline',
+                }, {
                   value: 'per_day',
                   label: 'Per Day',
                   icon: 'calendar-outline',
@@ -387,7 +388,7 @@ export default function AddEquipmentScreen({
                           styles.pricingTextSelected,
                       ]}
                     >
-                      {option.label}
+                      {uiText(({per_acre:'screenPerAcre',per_hour:'screenPerHour',per_day:'screenPerDay'})[option.value])}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -397,14 +398,14 @@ export default function AddEquipmentScreen({
             <Text style={styles.label}>
               {pricingType === 'per_acre'
                 ? 'Rental rate per acre (₹)'
-                : 'Rental rate per day (₹)'}
+                : pricingType === 'per_hour' ? 'Rental rate per hour (₹)' : 'Rental rate per day (₹)'}
             </Text>
 
             <TextInput
               style={styles.input}
               value={price}
               onChangeText={setPrice}
-              placeholder="Example: 1500"
+              placeholder={uiText("screenExample1500")}
               placeholderTextColor="#888"
               keyboardType="decimal-pad"
               maxLength={11}
@@ -414,44 +415,39 @@ export default function AddEquipmentScreen({
             <Text style={styles.hint}>
               {pricingType === 'per_acre'
                 ? 'Total = rate × acres. Example: ₹1,500 × 3 acres = ₹4,500.'
-                : 'Total = rate × booking days. Example: ₹1,500 × 2 days = ₹3,000.'}
+                : pricingType === 'per_hour' ? 'Total = rate × booking hours.' : 'Total = rate × booking days. Example: ₹1,500 × 2 days = ₹3,000.'}
             </Text>
           </View>
 
           <View style={styles.card}>
-            <Text style={styles.sectionTitle}>
-              Location and image
-            </Text>
+            <Text style={styles.sectionTitle}>{uiText("screenLocationAndImage")} </Text>
 
-            <Text style={styles.label}>
-              Equipment location
-            </Text>
+            <Text style={styles.label}>{uiText("screenEquipmentLocation")} </Text>
 
             <TextInput
               style={styles.input}
               value={location}
               onChangeText={setLocation}
-              placeholder="Village / city, district"
+              placeholder={uiText("screenVillageCityDistrict")}
               placeholderTextColor="#888"
               maxLength={100}
               editable={!submitting}
             />
 
             <LocationPicker value={point} onChange={setPoint} label="Equipment map pin"/>
-            <TextInput style={styles.input} value={district} onChangeText={setDistrict} placeholder="District"/>
-            <TextInput style={styles.input} value={stateName} onChangeText={setStateName} placeholder="State"/>
-            <TextInput style={styles.input} value={model} onChangeText={setModel} placeholder="Model"/>
-            <TextInput style={styles.input} value={hp} onChangeText={setHp} placeholder="Horsepower (optional)" keyboardType="decimal-pad"/>
-            <TouchableOpacity onPress={()=>setOperator(!operator)}><Text style={styles.label}>Operator included: {operator?'Yes':'No'} (tap to change)</Text></TouchableOpacity>
-            <Text style={styles.label}>
-              Image URL (optional)
-            </Text>
+            <TextInput style={styles.input} value={district} onChangeText={setDistrict} placeholder={uiText("screenDistrict")}/>
+            <TextInput style={styles.input} value={stateName} onChangeText={setStateName} placeholder={uiText("screenState")}/>
+            <TextInput style={styles.input} value={model} onChangeText={setModel} placeholder={uiText("screenModel131")}/>
+            <TextInput style={styles.input} value={hp} onChangeText={setHp} placeholder={uiText("screenHorsepowerOptional")} keyboardType="decimal-pad"/>
+            <TouchableOpacity onPress={()=>setOperator(!operator)}><Text style={styles.label}>{uiText("screenOperatorIncluded")} {operator?uiText("screenYes"):uiText("screenNo")} {uiText("screenTapToChange")}</Text></TouchableOpacity>
+            <Text style={styles.label}>{uiText("screenEquipmentPhotoOptional")} </Text>
 
+            <TouchableOpacity onPress={choosePhoto} disabled={submitting}><Text style={styles.label}>{uiText("screenChoosePhoto")}</Text></TouchableOpacity>
             <TextInput
               style={styles.input}
-              value={image}
+              value={image.startsWith('data:') ? '' : image}
               onChangeText={setImage}
-              placeholder="https://example.com/equipment.jpg"
+              placeholder={image.startsWith('data:') ? 'Photo selected' : 'Or enter an HTTPS image URL'}
               placeholderTextColor="#888"
               autoCapitalize="none"
               autoCorrect={false}
@@ -487,8 +483,8 @@ export default function AddEquipmentScreen({
 
                 <Text style={styles.saveButtonText}>
                   {isEditing
-                    ? 'Save Changes'
-                    : 'Add Equipment'}
+                    ? uiText("screenSaveChanges")
+                    : uiText("screenAddEquipment")}
                 </Text>
               </>
             )}

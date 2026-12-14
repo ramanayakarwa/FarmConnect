@@ -1,3 +1,5 @@
+import uiI18n from '../../i18n/index';
+const uiText = key => uiI18n.t(key);
 import React, {
   useCallback,
   useEffect,
@@ -5,8 +7,7 @@ import React, {
   useState,
 } from 'react';
 
-import {
-  View,
+import {View,
   Text,
   Image,
   ScrollView,
@@ -14,9 +15,9 @@ import {
   StyleSheet,
   SafeAreaView,
   ActivityIndicator,
-  Alert,
-  Linking,
-} from 'react-native';
+  
+  Linking} from 'react-native';
+import {Alert} from '../../components/appAlert';
 
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
@@ -151,7 +152,7 @@ export default function EquipmentDetailScreen({
       if (
         !Number.isFinite(rate) ||
         rate <= 0 ||
-        !['per_acre', 'per_day'].includes(
+        !['per_acre', 'per_day', 'per_hour'].includes(
           latest.pricing_type
         )
       ) {
@@ -222,7 +223,7 @@ export default function EquipmentDetailScreen({
   const validPricing =
     Number.isFinite(rate) &&
     rate > 0 &&
-    ['per_acre', 'per_day'].includes(
+    ['per_acre', 'per_day', 'per_hour'].includes(
       equipment?.pricing_type
     );
 
@@ -247,7 +248,7 @@ export default function EquipmentDetailScreen({
         <TouchableOpacity
           onPress={() => navigation.goBack()}
           style={styles.iconButton}
-          accessibilityLabel="Go back"
+          accessibilityLabel={uiText("screenGoBack58")}
         >
           <Ionicons
             name="arrow-back"
@@ -256,15 +257,13 @@ export default function EquipmentDetailScreen({
           />
         </TouchableOpacity>
 
-        <Text style={styles.headerTitle}>
-          Equipment Details
-        </Text>
+        <Text style={styles.headerTitle}>{uiText("screenEquipmentDetails")} </Text>
 
         <TouchableOpacity
           onPress={loadEquipment}
           disabled={loading || checking}
           style={styles.iconButton}
-          accessibilityLabel="Refresh equipment"
+          accessibilityLabel={uiText("screenRefreshEquipment")}
         >
           <Ionicons
             name="refresh-outline"
@@ -281,7 +280,7 @@ export default function EquipmentDetailScreen({
         {loading && (
           <View style={styles.loadingRow}>
             <ActivityIndicator color="#2E7D32" />
-            <Text>Checking current details…</Text>
+            <Text>{uiText("screenCheckingCurrentDetails")}</Text>
           </View>
         )}
 
@@ -290,9 +289,7 @@ export default function EquipmentDetailScreen({
             <Text style={styles.errorText}>
               {error}
             </Text>
-            <Text style={styles.errorText}>
-              Refresh to verify availability before booking.
-            </Text>
+            <Text style={styles.errorText}>{uiText("screenRefreshToVerifyAvailabilityBeforeBooking")} </Text>
           </View>
         )}
 
@@ -350,22 +347,23 @@ export default function EquipmentDetailScreen({
                 {validPricing
                   ? `₹${rate.toLocaleString('en-IN', {
                       maximumFractionDigits: 2,
-                    })} / ${perAcre ? 'acre' : 'day'}`
-                  : 'Price not configured'}
+                    })} / ${equipment.pricing_type === 'per_hour' ? 'hour' : perAcre ? 'acre' : 'day'}`
+                  : uiText("screenPriceNotConfigured")}
               </Text>
 
               {validPricing && (
                 <Text style={styles.bodyText}>
                   {perAcre
                     ? 'Your total is the rental rate multiplied by the number of acres.'
-                    : 'Your total is the rental rate multiplied by the number of booking days. Start and end dates are both included.'}
+                    : equipment.pricing_type === 'per_hour' ? 'Your total is the rate multiplied by booked hours.' : 'Your total is the rental rate multiplied by the number of booking days. Start and end dates are both included.'}
                 </Text>
               )}
 
-              <Text style={styles.bodyText}>{equipment.review_count?`${equipment.review_rating}/5 from ${equipment.review_count} reviews`:'No reviews yet'}</Text>
-              <Text style={styles.bodyText}>Model: {equipment.model||'Not supplied'} · HP: {equipment.horsepower||'Not supplied'}</Text>
-              <Text style={styles.bodyText}>Operator included: {equipment.operator_included?'Yes':'No'}</Text>
-              <TouchableOpacity style={styles.contactButton} onPress={()=>directions(equipment,equipment.location).catch(e=>Alert.alert('Maps',e.message))}><Text>Open directions in Google Maps</Text></TouchableOpacity>
+              <Text style={styles.bodyText}>{equipment.review_count?`${equipment.review_rating}/5 from ${equipment.review_count} reviews`:uiText("screenNoReviewsYet")}</Text>
+              {(equipment.reviews||[]).map((r,i)=><Text key={i} style={styles.bodyText}>★ {r.feedback_rating}/5 · {r.feedback_text}</Text>)}
+              <Text style={styles.bodyText}>{uiText("screenModel")} {equipment.model||uiText("screenNotSupplied")} {uiText("screenHp")} {equipment.horsepower||uiText("screenNotSupplied")}</Text>
+              <Text style={styles.bodyText}>{uiText("screenOperatorIncluded")} {equipment.operator_included?uiText("screenYes"):uiText("screenNo")}</Text>
+              <TouchableOpacity style={styles.contactButton} onPress={()=>directions(equipment,equipment.location).catch(e=>Alert.alert('Maps',e.message))}><Text>{uiText("screenOpenDirectionsInGoogleMaps")}</Text></TouchableOpacity>
               <View style={styles.locationRow}>
                 <Ionicons
                   name="location-outline"
@@ -380,9 +378,7 @@ export default function EquipmentDetailScreen({
             </View>
 
             <View style={styles.card}>
-              <Text style={styles.sectionTitle}>
-                Description
-              </Text>
+              <Text style={styles.sectionTitle}>{uiText("screenDescription")} </Text>
 
               <Text style={styles.bodyText}>
                 {equipment.description ||
@@ -391,9 +387,7 @@ export default function EquipmentDetailScreen({
             </View>
 
             <View style={styles.card}>
-              <Text style={styles.sectionTitle}>
-                Equipment Provider
-              </Text>
+              <Text style={styles.sectionTitle}>{uiText("screenEquipmentProvider")} </Text>
 
               <Text style={styles.providerName}>
                 {equipment.provider_verified?'✓ Verified provider · ':''}
@@ -420,15 +414,14 @@ export default function EquipmentDetailScreen({
                   size={19}
                   color="#2E7D32"
                 />
-                <Text style={styles.contactText}>
-                  Call Provider
-                </Text>
+                <Text style={styles.contactText}>{uiText("screenCallProvider")} </Text>
               </TouchableOpacity>
             </View>
           </>
         )}
       </ScrollView>
 
+      {equipment&&error?<TouchableOpacity onPress={()=>navigation.navigate('Booking',{equipment})}><Text style={styles.contactText}>{uiText("screenOpenBookingDraft")}</Text></TouchableOpacity>:null}
       <View style={styles.footer}>
         <TouchableOpacity
           style={[
