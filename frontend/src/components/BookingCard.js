@@ -29,7 +29,7 @@ export const BookingCard = ({
       activeOpacity={0.9}
     >
       <Image
-        source={getEquipmentLocalImage({
+        source={booking.equipment_image?{uri:booking.equipment_image}:getEquipmentLocalImage({
           category: booking.equipment_category,
           name: booking.equipment_name,
         })}
@@ -59,7 +59,7 @@ export const BookingCard = ({
 
         <View style={styles.footer}>
           <Text style={styles.amount}>
-            ₹{booking.equipment_price || '--'}
+            ₹{booking.total_amount ?? '--'}
           </Text>
 
           <Text style={styles.payment}>

@@ -1,8 +1,14 @@
+import { hasPoint } from '../../services/locationService';
+import BookingPicker from '../../components/BookingPicker';
+import { clock, slot } from '../../utils/bookingSlot';
+import uiI18n from '../../i18n/index';
+const uiText = key => uiI18n.t(key);
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {useAuth} from '../../context/AuthContext';
 import LocationPicker from '../../components/LocationPicker';
 import React, { useRef, useState } from 'react';
 
-import {
-  View,
+import {View,
   Text,
   TextInput,
   TouchableOpacity,
@@ -11,9 +17,9 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
-  Alert,
-  StyleSheet,
-} from 'react-native';
+  
+  StyleSheet} from 'react-native';
+import {Alert} from '../../components/appAlert';
 
 import { Ionicons } from '@expo/vector-icons';
 import { bookingService } from '../../services/bookingService';
@@ -72,27 +78,119 @@ const money = (value) =>
     maximumFractionDigits: 2,
   });
 
+const draftLabels = {
+  en: {
+    saved: 'Draft saved', restored: 'Draft restored',
+    note: 'Saved on this device, including the address and selected pin. Reconnect and tap Request Booking to submit.',
+    remove: 'Delete saved draft', confirm: 'Delete the saved copy? Your current form will stay open.',
+    failed: 'Could not access the saved draft. Check device storage and try again.',
+    legacy: 'Older drafts did not save the address or pin. Please enter them again.',
+  },
+  hi: {
+    saved: 'ड्राफ्ट सहेजा गया', restored: 'ड्राफ्ट वापस लोड हुआ',
+    note: 'पता और चुना हुआ पिन इस डिवाइस पर सहेजे गए हैं। इंटरनेट से जुड़कर बुकिंग अनुरोध भेजें।',
+    remove: 'सहेजा हुआ ड्राफ्ट हटाएँ', confirm: 'सहेजी हुई कॉपी हटाएँ? फॉर्म खुला रहेगा।',
+    failed: 'ड्राफ्ट उपलब्ध नहीं है। डिवाइस की स्टोरेज जाँचकर फिर प्रयास करें।',
+    legacy: 'पुराने ड्राफ्ट में पता और पिन नहीं थे। कृपया दोबारा भरें।',
+  },
+  mr: {
+    saved: 'मसुदा जतन केला', restored: 'मसुदा पुन्हा उघडला',
+    note: 'पत्ता आणि निवडलेला पिन या डिव्हाइसवर जतन केले आहेत. इंटरनेट सुरू करून बुकिंगची विनंती पाठवा.',
+    remove: 'जतन केलेला मसुदा हटवा', confirm: 'जतन केलेली प्रत हटवायची? फॉर्म उघडा राहील.',
+    failed: 'मसुदा उपलब्ध नाही. डिव्हाइसवरील जागा तपासून पुन्हा प्रयत्न करा.',
+    legacy: 'जुन्या मसुद्यात पत्ता आणि पिन नव्हते. कृपया पुन्हा भरा.',
+  },
+};
+
 export default function BookingScreen({ route, navigation }) {
   const equipment = route?.params?.equipment;
 
   const [startDate, setStartDate] = useState(todayString);
-  const [endDate, setEndDate] = useState(todayString);
+  const [rangeEnd, setEndDate] = useState(todayString);
+  const hourly = equipment?.pricing_type === 'per_hour';
+  const endDate = hourly ? startDate : rangeEnd;
   const [landSize, setLandSize] = useState('1');
   const [farmPoint,setFarmPoint]=useState(null);
   const [farmLocation, setFarmLocation] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('cash');
   const [submitting, setSubmitting] = useState(false);
 
+  const {user}=useAuth();
+  const draftKey='booking-draft:'+user.id+':'+equipment?.id;
   const submissionLock = useRef(false);
-
   const pricingType = equipment?.pricing_type;
+  const [from, setFrom] = useState('09:00');
+  const [to, setTo] = useState('10:00');
+  const labels = draftLabels[uiI18n.language] || draftLabels.en;
+  const [draftState, setDraftState] = useState('loading');
+  const [writing, setWriting] = useState(false);
+  const draftLock = useRef(false);
+
+  React.useEffect(() => {
+    let active = true;
+    async function restore() {
+      try {
+        const raw = await AsyncStorage.getItem(draftKey);
+        if (!active) return;
+        if (!raw) return setDraftState('empty');
+        const draft = JSON.parse(raw);
+        if (!parseDate(draft.startDate) || !parseDate(draft.endDate) ||
+            typeof draft.landSize !== 'string') throw new Error('Invalid draft');
+        setStartDate(draft.startDate);
+        setEndDate(draft.endDate);
+        setLandSize(draft.landSize);
+        setFrom(clock(draft.from) || (typeof draft.from === 'string' ? draft.from : ''));
+        setTo(clock(draft.to) || (typeof draft.to === 'string' ? draft.to : ''));
+        if (PAYMENT_METHODS.some(m => m.value === draft.paymentMethod)) {
+          setPaymentMethod(draft.paymentMethod);
+        }
+        setFarmLocation(typeof draft.farmLocation === 'string' ? draft.farmLocation : '');
+        const pin = draft.farmPoint;
+        setFarmPoint(hasPoint(pin) && Math.abs(pin.latitude) <= 90 && Math.abs(pin.longitude) <= 180
+          ? { latitude: Number(pin.latitude), longitude: Number(pin.longitude) } : null);
+        setDraftState(draft.version === 2 ? 'restored' : 'legacy');
+      } catch {
+        if (active) setDraftState('failed');
+      }
+    }
+    restore();
+    return () => { active = false; };
+  }, [draftKey]);
+
+  const writeDraft = async (remove = false) => {
+    if (draftLock.current || submissionLock.current || !equipment?.id) return;
+    draftLock.current = true;
+    setWriting(true);
+    try {
+      if (remove) {
+        await AsyncStorage.removeItem(draftKey);
+        setDraftState('empty');
+      } else {
+        const pin = hasPoint(farmPoint)
+          ? { latitude: Number(farmPoint.latitude), longitude: Number(farmPoint.longitude) } : null;
+        await AsyncStorage.setItem(draftKey, JSON.stringify({
+          version: 2, startDate, endDate, landSize, from, to, paymentMethod,
+          farmLocation, farmPoint: pin,
+        }));
+        setDraftState('saved');
+        Alert.alert(labels.saved, labels.note);
+      }
+    } catch {
+      Alert.alert(labels.failed);
+    } finally {
+      draftLock.current = false;
+      setWriting(false);
+    }
+  };
+
+  const selected = hourly ? slot(startDate, from, to) : null;
   const perAcre = pricingType === 'per_acre';
   const rate = Number(equipment?.price);
 
   const validRate =
     Number.isFinite(rate) &&
     rate > 0 &&
-    ['per_acre', 'per_day'].includes(pricingType);
+    ['per_acre', 'per_day', 'per_hour'].includes(pricingType);
 
   const start = parseDate(startDate);
   const end = parseDate(endDate);
@@ -117,10 +215,10 @@ export default function BookingScreen({ route, navigation }) {
     acres > 0 &&
     acres <= 999999.99;
 
-  const quantity = perAcre ? acres : days;
+  const quantity = hourly ? selected.hours : perAcre ? acres : days;
 
   const estimatedTotal =
-    validRate && validDates && !startInPast && validAcres
+    validRate && validDates && !startInPast && validAcres && !selected?.error
       ? Number((rate * quantity).toFixed(2))
       : null;
 
@@ -131,7 +229,7 @@ export default function BookingScreen({ route, navigation }) {
     estimatedTotal < 1e10;
 
   const handleBooking = async () => {
-    if (submissionLock.current) return;
+    if (submissionLock.current || draftLock.current) return;
 
     if (!equipment?.id) {
       Alert.alert(
@@ -166,6 +264,12 @@ export default function BookingScreen({ route, navigation }) {
       return;
     }
 
+    const checked = hourly ? slot(startDate, from, to) : null;
+    if (checked?.error) {
+      Alert.alert(uiText('screenTimeSlotIstSameDate'), uiText(checked.error));
+      return;
+    }
+
     if (!validAcres) {
       Alert.alert(
         'Invalid acreage',
@@ -197,6 +301,7 @@ export default function BookingScreen({ route, navigation }) {
 
     try {
       response = await bookingService.createBooking({
+        ...(hourly ? {start_time:checked.start,end_time:checked.end} : {}),
         equipment_id: equipment.id,
         start_date: startDate,
         end_date: endDate,
@@ -240,25 +345,29 @@ export default function BookingScreen({ route, navigation }) {
       return;
     }
 
+    await AsyncStorage.removeItem(draftKey).catch(()=>{});
     navigation.replace('BookingConfirmation', {
       equipment,
       booking,
     });
   };
 
+  // Mount the location picker only after its saved coordinates are available.
+  if (draftState === 'loading') {
+    return <SafeAreaView style={styles.safe}><ActivityIndicator size="large" color="#236537" /></SafeAreaView>;
+  }
+
   if (!equipment) {
     return (
       <SafeAreaView style={styles.safe}>
         <View style={styles.missing}>
-          <Text style={styles.title}>
-            No equipment selected
-          </Text>
+          <Text style={styles.title}>{uiText("screenNoEquipmentSelected")} </Text>
 
           <TouchableOpacity
             style={styles.button}
             onPress={() => navigation.goBack()}
           >
-            <Text style={styles.buttonText}>Go Back</Text>
+            <Text style={styles.buttonText}>{uiText("screenGoBack")}</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -276,7 +385,7 @@ export default function BookingScreen({ route, navigation }) {
             onPress={() => navigation.goBack()}
             disabled={submitting}
             style={styles.backButton}
-            accessibilityLabel="Go back"
+            accessibilityLabel={uiText("screenGoBack58")}
           >
             <Ionicons
               name="arrow-back"
@@ -285,9 +394,7 @@ export default function BookingScreen({ route, navigation }) {
             />
           </TouchableOpacity>
 
-          <Text style={styles.headerTitle}>
-            Request Booking
-          </Text>
+          <Text style={styles.headerTitle}>{uiText("screenRequestBooking")} </Text>
 
           <View style={styles.spacer} />
         </View>
@@ -308,70 +415,62 @@ export default function BookingScreen({ route, navigation }) {
 
             <Text style={styles.rate}>
               {validRate
-                ? `₹${money(rate)} / ${perAcre ? 'acre' : 'day'}`
-                : 'Price not configured'}
+                ? `₹${money(rate)} / ${hourly ? 'hour' : perAcre ? 'acre' : 'day'}`
+                : uiText("screenPriceNotConfigured")}
             </Text>
           </View>
 
           <View style={styles.card}>
-            <Text style={styles.title}>
-              Booking Details
-            </Text>
+            <Text style={styles.title}>{uiText("screenBookingDetails")} </Text>
 
-            <Text style={styles.label}>
-              Start date (YYYY-MM-DD)
-            </Text>
-
-            <TextInput
-              style={styles.input}
-              value={startDate}
-              onChangeText={setStartDate}
-              placeholder="YYYY-MM-DD"
-              placeholderTextColor="#888888"
-              maxLength={10}
-              autoCorrect={false}
-              autoCapitalize="none"
-              editable={!submitting}
-            />
-
-            <Text style={styles.label}>
-              End date (YYYY-MM-DD)
-            </Text>
-
-            <TextInput
-              style={styles.input}
-              value={endDate}
-              onChangeText={setEndDate}
-              placeholder="YYYY-MM-DD"
-              placeholderTextColor="#888888"
-              maxLength={10}
-              autoCorrect={false}
-              autoCapitalize="none"
-              editable={!submitting}
-            />
-
-            {!validDates && (
-              <Text style={styles.validation}>
-                Enter valid dates. The end date cannot be
-                before the start date.
+            {draftState !== 'empty' && <View>
+              <Text style={draftState === 'failed' ? styles.validation : styles.rate}>
+                {draftState === 'legacy' ? labels.restored : labels[draftState]}
               </Text>
+              {draftState !== 'failed' && <Text style={styles.hint}>
+                {draftState === 'legacy' ? labels.legacy : labels.note}
+              </Text>}
+              <TouchableOpacity disabled={submitting || writing} onPress={() =>
+                Alert.alert(labels.remove, labels.confirm, [
+                  { text: uiText('screenCancel'), style: 'cancel' },
+                  { text: labels.remove, style: 'destructive', onPress: () => writeDraft(true) },
+                ])}>
+                <Text style={{color:'#95362d', paddingVertical:12}}>{labels.remove}</Text>
+              </TouchableOpacity>
+            </View>}
+            <BookingPicker label={uiText(hourly ? 'slotDate' : 'slotStart')}
+              min={todayString()} value={startDate} disabled={submitting}
+              onChange={date => {
+                setStartDate(date);
+                if (!rangeEnd || rangeEnd < date) setEndDate(date);
+              }} />
+            {!hourly && <BookingPicker label={uiText('slotEnd')}
+              min={start && !startInPast ? startDate : todayString()}
+              value={endDate} onChange={setEndDate} disabled={submitting} />}
+            {hourly && <>
+              <Text style={styles.label}>{uiText('screenTimeSlotIstSameDate')}</Text>
+              <BookingPicker time label={uiText('screenStartTime')} value={from}
+                onChange={setFrom} disabled={submitting} />
+              <BookingPicker time label={uiText('screenEndTime')} value={to}
+                onChange={setTo} disabled={submitting} />
+              {validDates && !startInPast && selected.error &&
+                <Text style={styles.validation}>{uiText(selected.error)}</Text>}
+            </>}
+            {!validDates && (
+              <Text style={styles.validation}>{uiText("screenEnterValidDatesTheEndDateCannot")} </Text>
             )}
 
             {startInPast && (
-              <Text style={styles.validation}>
-                The start date cannot be in the past.
-              </Text>
+              <Text style={styles.validation}>{uiText("screenTheStartDateCannotBeInThe")} </Text>
             )}
 
-            <Text style={styles.label}>
-              Land size in acres
-            </Text>
+            <Text style={styles.label}>{uiText("screenLandSizeInAcres")} </Text>
 
             <TextInput
               style={styles.input}
               value={landSize}
               onChangeText={setLandSize}
-              placeholder="Example: 3 or 2.5"
+              placeholder={uiText("screenExample3Or25")}
               placeholderTextColor="#888888"
               keyboardType="decimal-pad"
               maxLength={9}
@@ -379,23 +478,18 @@ export default function BookingScreen({ route, navigation }) {
             />
 
             {!validAcres && (
-              <Text style={styles.validation}>
-                Enter a positive acreage with up to two
-                decimal places.
-              </Text>
+              <Text style={styles.validation}>{uiText("screenEnterAPositiveAcreageWithUpTo")} </Text>
             )}
 
             <LocationPicker value={farmPoint} onChange={setFarmPoint} label="Choose the farm on the map"/>
-            <Text style={styles.hint}>Your farm pin is shared with the provider for this booking. Select the farm, which may differ from your current location.</Text>
-            <Text style={styles.label}>
-              Farm location
-            </Text>
+            <Text style={styles.hint}>{uiText("screenYourFarmPinIsSharedWithThe")}</Text>
+            <Text style={styles.label}>{uiText("screenFarmLocation")} </Text>
 
             <TextInput
               style={[styles.input, styles.locationInput]}
               value={farmLocation}
               onChangeText={setFarmLocation}
-              placeholder="Farm address, village and nearby landmark"
+              placeholder={uiText("screenFarmAddressVillageAndNearbyLandmark")}
               placeholderTextColor="#888888"
               multiline
               textAlignVertical="top"
@@ -405,9 +499,7 @@ export default function BookingScreen({ route, navigation }) {
           </View>
 
           <View style={styles.card}>
-            <Text style={styles.title}>
-              Payment Timing
-            </Text>
+            <Text style={styles.title}>{uiText("screenPaymentTiming")} </Text>
 
             <View style={styles.timingBox}>
               <Ionicons
@@ -416,21 +508,14 @@ export default function BookingScreen({ route, navigation }) {
                 color="#2E7D32"
               />
 
-              <Text style={styles.timingText}>
-                Pay Later — after work completion
-              </Text>
+              <Text style={styles.timingText}>{uiText("screenPayLaterAfterWorkCompletion")} </Text>
             </View>
 
-            <Text style={styles.bodyText}>
-              Pay Now is currently unavailable. No payment
-              is collected when you submit this request.
-            </Text>
+            <Text style={styles.bodyText}>{uiText("screenPayNowIsCurrentlyUnavailableNoPayment")} </Text>
           </View>
 
           <View style={styles.card}>
-            <Text style={styles.title}>
-              Payment Method
-            </Text>
+            <Text style={styles.title}>{uiText("screenPaymentMethod")} </Text>
 
             <View style={styles.methodList}>
               {PAYMENT_METHODS.map((method) => {
@@ -457,39 +542,33 @@ export default function BookingScreen({ route, navigation }) {
                         selected && styles.methodTextSelected,
                       ]}
                     >
-                      {method.label}
+                      {method.value==='cash'?uiText('screenCash'):method.value==='bank_transfer'?uiText('screenBankTransfer'):method.label}
                     </Text>
                   </TouchableOpacity>
                 );
               })}
             </View>
 
-            <Text style={styles.bodyText}>
-              Arrange payment directly with the provider.
-              The provider confirms receipt in the app
-              after completing the work.
-            </Text>
+            <Text style={styles.bodyText}>{uiText("screenArrangePaymentDirectlyWithTheProviderThe")} </Text>
           </View>
 
           <View style={styles.card}>
-            <Text style={styles.title}>
-              Price Details
-            </Text>
+            <Text style={styles.title}>{uiText("screenPriceDetails")} </Text>
 
             <View style={styles.billRow}>
-              <Text style={styles.bodyText}>Pricing unit</Text>
+              <Text style={styles.bodyText}>{uiText("screenPricingUnit")}</Text>
 
               <Text style={styles.billValue}>
                 {validRate
                   ? perAcre
-                    ? 'Per Acre'
-                    : 'Per Day'
+                    ? uiText("screenPerAcre")
+                    : hourly ? uiText("screenPerHour") : uiText("screenPerDay")
                   : 'Not configured'}
               </Text>
             </View>
 
             <View style={styles.billRow}>
-              <Text style={styles.bodyText}>Rate</Text>
+              <Text style={styles.bodyText}>{uiText("screenRate")}</Text>
 
               <Text style={styles.billValue}>
                 {validRate ? `₹${money(rate)}` : '—'}
@@ -498,7 +577,7 @@ export default function BookingScreen({ route, navigation }) {
 
             <View style={styles.billRow}>
               <Text style={styles.bodyText}>
-                {perAcre ? 'Acres' : 'Booking days'}
+                {uiText(hourly ? 'slotHours' : perAcre ? 'slotAcres' : 'slotDays')}
               </Text>
 
               <Text style={styles.billValue}>
@@ -506,23 +585,18 @@ export default function BookingScreen({ route, navigation }) {
                   ? validAcres
                     ? acres
                     : '—'
-                  : validDates
-                    ? days
+                  : validDates && !selected?.error
+                    ? Number(quantity.toFixed(4))
                     : '—'}
               </Text>
             </View>
 
-            {!perAcre && validRate && (
-              <Text style={styles.hint}>
-                Both start and end dates are included.
-                Acreage does not change a per-day rate.
-              </Text>
+            {!perAcre && !hourly && validRate && (
+              <Text style={styles.hint}>{uiText("screenBothStartAndEndDatesAreIncluded")} </Text>
             )}
 
             <View style={styles.totalRow}>
-              <Text style={styles.title}>
-                Estimated Total
-              </Text>
+              <Text style={styles.title}>{uiText("screenEstimatedTotal")} </Text>
 
               <Text style={styles.total}>
                 {validTotal
@@ -531,10 +605,7 @@ export default function BookingScreen({ route, navigation }) {
               </Text>
             </View>
 
-            <Text style={styles.hint}>
-              The server calculates the final booking
-              amount using the current equipment rate.
-            </Text>
+            <Text style={styles.hint}>{uiText("screenTheServerCalculatesTheFinalBookingAmount")} </Text>
           </View>
 
           <TouchableOpacity
@@ -543,7 +614,7 @@ export default function BookingScreen({ route, navigation }) {
               submitting && styles.disabled,
             ]}
             onPress={handleBooking}
-            disabled={submitting}
+            disabled={submitting || writing}
           >
             {submitting ? (
               <ActivityIndicator color="#FFFFFF" />
@@ -551,16 +622,13 @@ export default function BookingScreen({ route, navigation }) {
               <Text style={styles.buttonText}>
                 {validTotal
                   ? `Request Booking · ₹${money(estimatedTotal)}`
-                  : 'Request Booking'}
+                  : uiText("screenRequestBooking")}
               </Text>
             )}
           </TouchableOpacity>
 
-          <Text style={styles.footerNote}>
-            You can cancel a pending request from My Bookings. After acceptance, contact the provider or report a problem. No automatic cancellation fee or refund is charged.{'\n'}
-            Your request becomes accepted only after
-            the provider approves it.
-          </Text>
+          <TouchableOpacity disabled={submitting || writing} onPress={() => writeDraft()}><Text style={styles.label}>{uiText("screenSaveBookingDraft")}</Text></TouchableOpacity>
+          <Text style={styles.footerNote}>{uiText("screenYouCanCancelAPendingRequestFrom")}{'\n'}{uiText("screenYourRequestBecomesAcceptedOnlyAfterThe")} </Text>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

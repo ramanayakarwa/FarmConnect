@@ -4,7 +4,7 @@ Base: `/api`. JSON envelopes use `success`, and normally `data`. Errors return `
 
 | Method/path | Access | Purpose |
 |---|---|---|
-| POST /auth/register | Public, rate-limited | name,email,phone,password,role farmer/provider |
+| POST /auth/register | Public, rate-limited | name,email,phone,password,privacy_version,role farmer/provider |
 | POST /auth/login | Public, rate-limited | email,password; returns token/user |
 | POST /auth/forgot-password | Public, rate-limited | email; generic response, email code |
 | POST /auth/reset-password | Public, rate-limited | token,password,email; revokes sessions |
@@ -37,3 +37,19 @@ Example nearby query: `/api/equipment?availability=true&latitude=20&longitude=73
 Booking transition: pending→accepted/rejected; accepted→on_the_way→arrived→work_started→completed. Farmer may cancel pending. Provider confirms paid only after completion. Farmer submits feedback only after completed+paid. `status` is canonical; `service_status` mirrors it. `revision` increases on every DB update.
 
 Dates are YYYY-MM-DD calendar strings. Pending requests do not reserve; accepted and later service states reserve the inclusive interval. Completed records still occupy their booked dates for historical consistency. An early finish does not automatically release future dates.
+
+## December release additions
+
+| Method and path under /api | Input and behavior |
+|---|---|
+| POST /auth/register | Requires privacy_version set to 2026-12-v1 alongside the existing account fields. |
+| POST /privacy | Bearer token and JSON version. Records consent for an existing account. |
+| GET /equipment | q, district, limit (1–100) and offset; pages include has_more. Unpaginated callers retain the previous response. |
+| POST /equipment or PUT /equipment/:id | pricing_type accepts per_hour. image accepts an HTTPS URL or a small data:image/jpeg;base64 payload. |
+| GET /equipment/:id | Includes up to 30 recent reviews plus aggregate count and rating. |
+| POST /bookings | Per-hour requests include start_time and end_time in HH:MM IST, with matching start_date and end_date. Other units omit time fields. |
+| GET /bookings/:id/receipt | Includes stored rate and time slot, when available. |
+| PUT /push/device | Bearer token and JSON containing token (Expo token) and enabled (boolean). |
+| GET /jobs/push | Worker only. Authorization header contains Bearer followed by CRON_SECRET. Claims a batch, delivers generic alerts and checks past tickets. |
+
+Responses include X-Request-ID. Use it to locate a failed request without logging passwords, query coordinates or request bodies.

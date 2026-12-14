@@ -1,7 +1,7 @@
+import PrivacyNotice,{privacyVersion} from '../../components/PrivacyNotice';
 import React, { useState } from 'react';
 
-import {
-  View,
+import {View,
   Text,
   TextInput,
   TouchableOpacity,
@@ -10,9 +10,8 @@ import {
   SafeAreaView,
   ActivityIndicator,
   KeyboardAvoidingView,
-  Platform,
-  Alert,
-} from 'react-native';
+  Platform} from 'react-native';
+import {Alert} from '../../components/appAlert';
 
 import { Ionicons } from '@expo/vector-icons';
 
@@ -26,6 +25,7 @@ export default function RegisterScreen({ navigation }) {
   const [role, setRole] = useState('farmer');
 
   const [name, setName] = useState('');
+  const [consent,setConsent]=useState(false);
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
 
@@ -43,6 +43,7 @@ export default function RegisterScreen({ navigation }) {
   // ============================================================
 
   const validate = () => {
+    if(!consent){setError(t('consentRequired'));return false;}
     if (
       !name.trim() ||
       !email.trim() ||
@@ -89,6 +90,7 @@ export default function RegisterScreen({ navigation }) {
 
     try {
       const user = await register({
+        privacy_version:privacyVersion,
         name: name.trim(),
         email: email.trim().toLowerCase(),
         phone: phone.trim(),
@@ -117,10 +119,7 @@ export default function RegisterScreen({ navigation }) {
        */
 
     } catch (e) {
-      console.log(
-        'REGISTER SCREEN ERROR:',
-        e
-      );
+      
 
       const message =
         e?.response?.data?.message ||
@@ -469,7 +468,7 @@ export default function RegisterScreen({ navigation }) {
 
             </View>
 
-            {/* REGISTER BUTTON */}
+            <PrivacyNotice/><TouchableOpacity accessibilityRole="checkbox" accessibilityState={{checked:consent}} onPress={()=>setConsent(!consent)}><Text style={{padding:14}}>{consent?'☑':'☐'} {t('agreePrivacy')}</Text></TouchableOpacity>
 
             <TouchableOpacity
               style={[

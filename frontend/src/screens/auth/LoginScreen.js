@@ -1,4 +1,3 @@
-
 import React, { useState } from 'react';
 
 import {
@@ -9,20 +8,19 @@ import {
   StyleSheet,
   SafeAreaView,
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
 } from 'react-native';
 
+import { Alert } from '../../components/appAlert';
 import { Ionicons } from '@expo/vector-icons';
-
 import { useAuth } from '../../context/AuthContext';
 import { useTranslation } from 'react-i18next';
 
 export default function LoginScreen({ navigation }) {
   const { login, logout } = useAuth();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const [role, setRole] = useState('farmer');
   const [email, setEmail] = useState('');
@@ -31,7 +29,39 @@ export default function LoginScreen({ navigation }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
+  // AVAILABLE LANGUAGES
+
+  const languages = [
+    {
+      code: 'en',
+      label: 'English',
+    },
+    {
+      code: 'hi',
+      label: 'हिंदी',
+    },
+    {
+      code: 'mr',
+      label: 'मराठी',
+    },
+  ];
+
+  // CHANGE LANGUAGE
+
+  const handleLanguageChange = async (code) => {
+    try {
+      setError('');
+      await i18n.changeLanguage(code);
+    } catch (err) {
+      Alert.alert(
+        'Language',
+        'Unable to change language. Please try again.'
+      );
+    }
+  };
+
   // LOGIN
+
   const handleLogin = async () => {
     const cleanEmail = String(email || '')
       .trim()
@@ -51,10 +81,8 @@ export default function LoginScreen({ navigation }) {
         password
       );
 
-      console.log('LOGIN USER:', loggedInUser);
-      console.log('LOGIN ROLE:', loggedInUser?.role);
+      // CHECK ACCOUNT ROLE
 
-      // Check selected role against actual account role
       if (loggedInUser?.role !== role) {
         const actualRole =
           loggedInUser?.role || 'unknown';
@@ -77,13 +105,10 @@ export default function LoginScreen({ navigation }) {
         })
       );
 
-      // AppNavigator automatically handles navigation:
-      // farmer   → FarmerTabs
-      // provider → ProviderTabs
+      // AppNavigator automatically opens
+      // the correct dashboard.
 
     } catch (e) {
-      console.log('LOGIN SCREEN ERROR:', e);
-
       const message =
         e?.response?.data?.message ||
         e?.message ||
@@ -102,16 +127,19 @@ export default function LoginScreen({ navigation }) {
   };
 
   // REGISTER
+
   const handleRegister = () => {
     navigation.navigate('Register');
   };
 
   // FORGOT PASSWORD
+
   const handleForgotPassword = () => {
     navigation.navigate('ResetPassword');
   };
 
-  // UI
+  // USER INTERFACE
+
   return (
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView
@@ -128,20 +156,95 @@ export default function LoginScreen({ navigation }) {
           showsVerticalScrollIndicator={false}
         >
 
-          {/* HEADER */}
+          {/* APP HEADER */}
+
           <View style={styles.header}>
-            <Text style={styles.logo}>🚜</Text>
+
+            <Text style={styles.logo}>
+              🚜
+            </Text>
 
             <Text style={styles.appName}>
-              FarmConnect
+              {t('screenFarmconnect', {
+                defaultValue: 'FarmConnect',
+              })}
             </Text>
 
             <Text style={styles.tagline}>
               {t('tagline')}
             </Text>
+
+          </View>
+
+          {/* LANGUAGE SELECTION */}
+
+          <View style={styles.languageContainer}>
+
+            <View style={styles.languageHeading}>
+
+              <Ionicons
+                name="language-outline"
+                size={21}
+                color="#2E7D32"
+              />
+
+              <Text style={styles.languageTitle}>
+                {t('selectLanguage', {
+                  defaultValue: 'Select Language',
+                })}
+              </Text>
+
+            </View>
+
+            <View style={styles.languages}>
+
+              {languages.map((language) => {
+                const active =
+                  (i18n.resolvedLanguage ||
+                    i18n.language) === language.code;
+
+                return (
+                  <TouchableOpacity
+                    key={language.code}
+                    accessibilityRole="button"
+                    accessibilityLabel={language.label}
+                    accessibilityState={{
+                      selected: active,
+                    }}
+                    activeOpacity={0.8}
+                    disabled={loading}
+                    onPress={() =>
+                      handleLanguageChange(
+                        language.code
+                      )
+                    }
+                    style={[
+                      styles.languageButton,
+                      active &&
+                        styles.languageActive,
+                    ]}
+                  >
+
+                    <Text
+                      style={[
+                        styles.languageText,
+                        active &&
+                          styles.languageSelected,
+                      ]}
+                    >
+                      {language.label}
+                    </Text>
+
+                  </TouchableOpacity>
+                );
+              })}
+
+            </View>
+
           </View>
 
           {/* LOGIN CARD */}
+
           <View style={styles.card}>
 
             <Text style={styles.title}>
@@ -153,6 +256,7 @@ export default function LoginScreen({ navigation }) {
             </Text>
 
             {/* ROLE SELECTION */}
+
             <Text style={styles.sectionLabel}>
               {t('loginAs')}
             </Text>
@@ -160,6 +264,7 @@ export default function LoginScreen({ navigation }) {
             <View style={styles.roleToggle}>
 
               {/* FARMER */}
+
               <TouchableOpacity
                 style={[
                   styles.roleButton,
@@ -172,6 +277,7 @@ export default function LoginScreen({ navigation }) {
                 }}
                 disabled={loading}
               >
+
                 <Ionicons
                   name="leaf"
                   size={19}
@@ -191,9 +297,11 @@ export default function LoginScreen({ navigation }) {
                 >
                   {t('farmer')}
                 </Text>
+
               </TouchableOpacity>
 
               {/* PROVIDER */}
+
               <TouchableOpacity
                 style={[
                   styles.roleButton,
@@ -206,6 +314,7 @@ export default function LoginScreen({ navigation }) {
                 }}
                 disabled={loading}
               >
+
                 <Ionicons
                   name="construct"
                   size={19}
@@ -225,16 +334,19 @@ export default function LoginScreen({ navigation }) {
                 >
                   {t('provider')}
                 </Text>
+
               </TouchableOpacity>
 
             </View>
 
-            {/* EMAIL */}
+            {/* EMAIL INPUT */}
+
             <Text style={styles.label}>
               {t('email')}
             </Text>
 
             <View style={styles.inputContainer}>
+
               <Ionicons
                 name="mail-outline"
                 size={20}
@@ -256,14 +368,17 @@ export default function LoginScreen({ navigation }) {
                 autoCorrect={false}
                 editable={!loading}
               />
+
             </View>
 
-            {/* PASSWORD */}
+            {/* PASSWORD INPUT */}
+
             <Text style={styles.label}>
               {t('password')}
             </Text>
 
             <View style={styles.inputContainer}>
+
               <Ionicons
                 name="lock-closed-outline"
                 size={20}
@@ -286,12 +401,15 @@ export default function LoginScreen({ navigation }) {
                 editable={!loading}
               />
 
+              {/* SHOW / HIDE PASSWORD */}
+
               <TouchableOpacity
                 onPress={() =>
                   setShowPassword(!showPassword)
                 }
                 disabled={loading}
               >
+
                 <Ionicons
                   name={
                     showPassword
@@ -301,12 +419,16 @@ export default function LoginScreen({ navigation }) {
                   size={22}
                   color="#777"
                 />
+
               </TouchableOpacity>
+
             </View>
 
-            {/* ERROR */}
+            {/* ERROR MESSAGE */}
+
             {error ? (
               <View style={styles.errorBox}>
+
                 <Ionicons
                   name="alert-circle-outline"
                   size={20}
@@ -316,18 +438,23 @@ export default function LoginScreen({ navigation }) {
                 <Text style={styles.errorText}>
                   {error}
                 </Text>
+
               </View>
             ) : null}
 
             {/* LOGIN BUTTON */}
+
             <TouchableOpacity
               style={[
                 styles.loginButton,
-                loading && styles.loginButtonDisabled,
+                loading &&
+                  styles.loginButtonDisabled,
               ]}
               onPress={handleLogin}
               disabled={loading}
+              activeOpacity={0.8}
             >
+
               {loading ? (
                 <ActivityIndicator
                   color="#FFFFFF"
@@ -335,6 +462,7 @@ export default function LoginScreen({ navigation }) {
                 />
               ) : (
                 <>
+
                   <Text style={styles.loginButtonText}>
                     {t('login')}
                   </Text>
@@ -344,15 +472,20 @@ export default function LoginScreen({ navigation }) {
                     size={20}
                     color="#FFFFFF"
                   />
+
                 </>
               )}
+
             </TouchableOpacity>
 
-            {/* ACCOUNT LINKS - INSIDE LOGIN CARD */}
+            {/* ACCOUNT LINKS */}
+
             <View style={styles.accountLinks}>
 
               {/* REGISTER */}
+
               <View style={styles.registerRow}>
+
                 <Text style={styles.registerText}>
                   {t('dontHaveAccount')}
                 </Text>
@@ -361,21 +494,29 @@ export default function LoginScreen({ navigation }) {
                   onPress={handleRegister}
                   disabled={loading}
                 >
+
                   <Text style={styles.registerLink}>
                     {t('register')}
                   </Text>
+
                 </TouchableOpacity>
+
               </View>
 
               {/* FORGOT PASSWORD */}
+
               <TouchableOpacity
                 onPress={handleForgotPassword}
                 disabled={loading}
                 style={styles.forgotPasswordButton}
               >
+
                 <Text style={styles.forgotPasswordText}>
-                  Forgot password?
+                  {t('screenForgotPassword', {
+                    defaultValue: 'Forgot Password?',
+                  })}
                 </Text>
+
               </TouchableOpacity>
 
             </View>
@@ -383,6 +524,7 @@ export default function LoginScreen({ navigation }) {
           </View>
 
           {/* FOOTER */}
+
           <Text style={styles.footer}>
             {t('footer')}
           </Text>
@@ -394,6 +536,7 @@ export default function LoginScreen({ navigation }) {
 }
 
 // STYLES
+
 const styles = StyleSheet.create({
 
   safe: {
@@ -412,9 +555,11 @@ const styles = StyleSheet.create({
     paddingVertical: 30,
   },
 
+  // HEADER
+
   header: {
     alignItems: 'center',
-    marginBottom: 25,
+    marginBottom: 20,
   },
 
   logo: {
@@ -435,15 +580,83 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 
+  // LANGUAGE SELECTION
+
+  languageContainer: {
+    marginBottom: 22,
+    width: '100%',
+    maxWidth: 420,
+    alignSelf: 'center',
+  },
+
+  languageHeading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    marginBottom: 12,
+  },
+
+  languageTitle: {
+    color: '#385440',
+    fontSize: 16,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+
+  languages: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    width: '100%',
+    gap: 8,
+  },
+
+  languageButton: {
+    minHeight: 48,
+    minWidth: 80,
+    flexGrow: 1,
+    flexBasis: 80,
+    paddingHorizontal: 8,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    borderColor: '#7EA88A',
+    borderWidth: 1,
+  },
+
+  languageActive: {
+    backgroundColor: '#2E7D32',
+    borderColor: '#2E7D32',
+  },
+
+  languageText: {
+    fontWeight: '600',
+    fontSize: 16,
+    color: '#225932',
+  },
+
+  languageSelected: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+
+  // LOGIN CARD
+
   card: {
     backgroundColor: '#FFFFFF',
     borderRadius: 18,
     padding: 22,
+
     shadowColor: '#000',
+
     shadowOffset: {
       width: 0,
       height: 3,
     },
+
     shadowOpacity: 0.1,
     shadowRadius: 8,
     elevation: 4,
@@ -471,6 +684,8 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
 
+  // ROLE SELECTION
+
   roleToggle: {
     flexDirection: 'row',
     backgroundColor: '#E8F5E9',
@@ -481,7 +696,9 @@ const styles = StyleSheet.create({
 
   roleButton: {
     flex: 1,
-    height: 46,
+    minHeight: 46,
+    paddingVertical: 8,
+    paddingHorizontal: 5,
     borderRadius: 9,
     flexDirection: 'row',
     alignItems: 'center',
@@ -497,11 +714,15 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: '#2E7D32',
+    flexShrink: 1,
+    textAlign: 'center',
   },
 
   roleButtonTextActive: {
     color: '#FFFFFF',
   },
+
+  // INPUT FIELDS
 
   label: {
     fontSize: 14,
@@ -533,6 +754,8 @@ const styles = StyleSheet.create({
     color: '#222',
   },
 
+  // ERROR MESSAGE
+
   errorBox: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -549,6 +772,8 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
   },
+
+  // LOGIN BUTTON
 
   loginButton: {
     height: 52,
@@ -572,6 +797,7 @@ const styles = StyleSheet.create({
   },
 
   // ACCOUNT LINKS
+
   accountLinks: {
     alignItems: 'center',
     marginTop: 18,
@@ -580,6 +806,7 @@ const styles = StyleSheet.create({
 
   registerRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'center',
     alignItems: 'center',
     gap: 5,
@@ -605,6 +832,8 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
   },
+
+  // FOOTER
 
   footer: {
     textAlign: 'center',

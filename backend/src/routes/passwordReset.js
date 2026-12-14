@@ -14,7 +14,7 @@ router.post('/forgot-password',limit,async(req,res,next)=>{
    const token=crypto.randomBytes(24).toString('hex');
    await pool.query(`INSERT INTO password_resets(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '15 minutes')
     ON CONFLICT(user_id) DO UPDATE SET token_hash=$2,expires_at=now()+interval '15 minutes'`,[rows[0].id,digest(token)]);
-   const transport=nodemailer.createTransport({host:process.env.SMTP_HOST,port:Number(process.env.SMTP_PORT||587),secure:process.env.SMTP_PORT==='465',auth:{user:process.env.SMTP_USER,pass:process.env.SMTP_PASSWORD},connectionTimeout:8000,socketTimeout:10000});
+   const transport=nodemailer.createTransport({host:process.env.SMTP_HOST,port:Number(process.env.SMTP_PORT||587),secure:process.env.SMTP_PORT==='465',requireTLS:process.env.SMTP_PORT!=='465',auth:{user:process.env.SMTP_USER,pass:process.env.SMTP_PASSWORD},connectionTimeout:8000,socketTimeout:10000});
    try {await transport.sendMail({from:process.env.SMTP_FROM,to:rows[0].email,subject:'FarmConnect password reset',text:`Paste this reset code in FarmConnect:\n\n${token}\n\nIt expires in 15 minutes. If you did not request this, ignore this message.`});}
    catch {console.error('password_reset_delivery_failed');} // do not disclose account existence
   }

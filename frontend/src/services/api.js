@@ -1,9 +1,11 @@
 import {expireSession} from './sessionEvents';
+import {tokenStore} from './tokenStore';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://farmconnect-backend-gamma.vercel.app/api';
+const API_URL = process.env.EXPO_PUBLIC_API_URL?.trim();
 
+if(!API_URL)throw new Error('Set EXPO_PUBLIC_API_URL in frontend/.env or the EAS build environment.');
 const api = axios.create({
   baseURL: API_URL,
   timeout: 10000,
@@ -18,7 +20,7 @@ const api = axios.create({
 api.interceptors.request.use(
   async (config) => {
     try {
-      const token = await AsyncStorage.getItem('token');
+      const token = await tokenStore.read();
 
       if (token) {
         config.headers.Authorization = `Bearer ${token}`;
@@ -45,7 +47,7 @@ api.interceptors.response.use(
     // Do not log personal API response bodies.
 
     if (error.response?.status === 401 && !error.config?.url?.startsWith('/auth/')) {
-      await AsyncStorage.removeItem('token');
+      await tokenStore.clear();
       await AsyncStorage.removeItem('user');
       expireSession();
     }

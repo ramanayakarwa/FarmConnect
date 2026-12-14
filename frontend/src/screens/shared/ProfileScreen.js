@@ -1,7 +1,8 @@
+import uiI18n from '../../i18n/index';
+const uiText = key => uiI18n.t(key);
 import React, { useRef, useState } from 'react';
 
-import {
-  View,
+import {View,
   Text,
   TextInput,
   TouchableOpacity,
@@ -10,14 +11,16 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
-  Alert,
-  StyleSheet,
-} from 'react-native';
+  
+  StyleSheet} from 'react-native';
+import {Alert} from '../../components/appAlert';
 
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
 import { useAuth } from '../../context/AuthContext';
+import PrivacyNotice from '../../components/PrivacyNotice';
+import {enablePush,disablePush} from '../../services/devicePush';
 import NotificationInbox from '../../components/NotificationInbox';
 
 export default function ProfileScreen({navigation}) {
@@ -171,9 +174,7 @@ export default function ProfileScreen({navigation}) {
               })}
             </Text>
 
-            <Text style={styles.headerSubtitle}>
-              Manage your account and notifications
-            </Text>
+            <Text style={styles.headerSubtitle}>{uiText("screenManageYourAccountAndNotifications")} </Text>
           </View>
 
           <View style={styles.identity}>
@@ -201,9 +202,7 @@ export default function ProfileScreen({navigation}) {
           </View>
 
           <View style={styles.card}>
-            <Text style={styles.sectionTitle}>
-              Account Details
-            </Text>
+            <Text style={styles.sectionTitle}>{uiText("screenAccountDetails")} </Text>
 
             <Text style={styles.label}>
               {t('name', { defaultValue: 'Name' })}
@@ -214,7 +213,7 @@ export default function ProfileScreen({navigation}) {
                 style={styles.input}
                 value={name}
                 onChangeText={setName}
-                placeholder="Enter your name"
+                placeholder={uiText("screenEnterYourName")}
                 placeholderTextColor="#888888"
                 autoCapitalize="words"
                 maxLength={100}
@@ -235,7 +234,7 @@ export default function ProfileScreen({navigation}) {
                 style={styles.input}
                 value={email}
                 onChangeText={setEmail}
-                placeholder="Enter your email"
+                placeholder={uiText("screenEnterYourEmail")}
                 placeholderTextColor="#888888"
                 keyboardType="email-address"
                 autoCapitalize="none"
@@ -260,7 +259,7 @@ export default function ProfileScreen({navigation}) {
                 style={styles.input}
                 value={phone}
                 onChangeText={setPhone}
-                placeholder="Enter your phone number"
+                placeholder={uiText("screenEnterYourPhoneNumber")}
                 placeholderTextColor="#888888"
                 keyboardType="phone-pad"
                 maxLength={15}
@@ -279,7 +278,7 @@ export default function ProfileScreen({navigation}) {
             </Text>
 
             <Text style={styles.value}>
-              {isProvider ? 'Equipment Provider' : 'Farmer'}
+              {isProvider ? uiText("screenEquipmentProvider") : 'Farmer'}
             </Text>
 
             {!isEditing ? (
@@ -297,9 +296,7 @@ export default function ProfileScreen({navigation}) {
                   color="#FFFFFF"
                 />
 
-                <Text style={styles.primaryText}>
-                  Edit Profile
-                </Text>
+                <Text style={styles.primaryText}>{uiText("screenEditProfile")} </Text>
               </TouchableOpacity>
             ) : (
               <View style={styles.buttonRow}>
@@ -311,9 +308,7 @@ export default function ProfileScreen({navigation}) {
                   onPress={handleCancel}
                   disabled={busy}
                 >
-                  <Text style={styles.cancelText}>
-                    Cancel
-                  </Text>
+                  <Text style={styles.cancelText}>{uiText("screenCancel")} </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -327,9 +322,7 @@ export default function ProfileScreen({navigation}) {
                   {saving ? (
                     <ActivityIndicator color="#FFFFFF" />
                   ) : (
-                    <Text style={styles.primaryText}>
-                      Save Changes
-                    </Text>
+                    <Text style={styles.primaryText}>{uiText("screenSaveChanges")} </Text>
                   )}
                 </TouchableOpacity>
               </View>
@@ -337,7 +330,10 @@ export default function ProfileScreen({navigation}) {
           </View>
 
           {/* Shared notification inbox for both roles. */}
-          {user?.is_admin&&<TouchableOpacity onPress={()=>navigation.navigate('Admin')} style={{padding:16}}><Text style={{color:'#2E7D32'}}>Open admin dashboard</Text></TouchableOpacity>}
+          {user?.is_admin&&<TouchableOpacity onPress={()=>navigation.navigate('Admin')} style={{padding:16}}><Text style={{color:'#2E7D32'}}>{uiText("screenOpenAdminDashboard")}</Text></TouchableOpacity>}
+          <PrivacyNotice/>
+          <TouchableOpacity onPress={()=>enablePush().then(()=>Alert.alert(t('pushOn'))).catch(e=>Alert.alert(e.message))}><Text style={{padding:13}}>🔔 {t('pushOn')}</Text></TouchableOpacity>
+          <TouchableOpacity onPress={()=>disablePush().then(()=>Alert.alert(t('pushOff'))).catch(e=>Alert.alert(e.message))}><Text style={{padding:13}}>{t('pushOff')}</Text></TouchableOpacity>
           <NotificationInbox />
 
           <TouchableOpacity
@@ -358,9 +354,7 @@ export default function ProfileScreen({navigation}) {
                   color="#C62828"
                 />
 
-                <Text style={styles.logoutText}>
-                  Log Out
-                </Text>
+                <Text style={styles.logoutText}>{uiText("screenLogOut189")} </Text>
               </>
             )}
           </TouchableOpacity>

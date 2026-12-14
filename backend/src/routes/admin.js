@@ -4,8 +4,8 @@ router.use(require('../middleware/auth'));
 router.use((req,res,next)=>req.user.is_admin?next():res.status(403).json({success:false,message:'Administrator access required.'}));
 router.get('/',async(req,res,next)=>{try{
  const counts=await pool.query(`SELECT (SELECT count(*) FROM users) AS users,(SELECT count(*) FROM equipment) AS equipment,(SELECT count(*) FROM bookings) AS bookings,(SELECT count(*) FROM complaints WHERE status<>'resolved') AS open_complaints`);
- const providers=await pool.query(`SELECT id,name,email,provider_verified FROM users WHERE role='provider' ORDER BY id DESC LIMIT 100`);
- const complaints=await pool.query(`SELECT id,booking_id,description,status,resolution FROM complaints ORDER BY id DESC LIMIT 100`);
+ const providers=await pool.query(`SELECT id,name,email,provider_verified FROM users WHERE role='provider' ORDER BY provider_verified ASC,id DESC LIMIT 100`);
+ const complaints=await pool.query(`SELECT id,booking_id,description,status,resolution,provider_reply,shared_provider_id IS NOT NULL AS shared FROM complaints ORDER BY (status='resolved') ASC,id DESC LIMIT 100`);
  res.json({success:true,data:{counts:counts.rows[0],providers:providers.rows,complaints:complaints.rows}});
 }catch(e){next(e);}});
 router.put('/providers/:id',async(req,res,next)=>{let c;try{

@@ -1,0 +1,20 @@
+name: Deliver booking alerts
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '*/5 * * * *'
+permissions: {}
+concurrency:
+  group: farmconnect-booking-alerts
+  cancel-in-progress: false
+jobs:
+  deliver:
+    if: vars.FARMCONNECT_PUSH_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Process queued phone alerts
+        env:
+          PUSH_JOB_URL: ${{ vars.FARMCONNECT_PUSH_JOB_URL }}
+          CRON_SECRET: ${{ secrets.FARMCONNECT_CRON_SECRET }}
+        run: curl --fail --silent --show-error --max-time 45 --proto '=https' -H "Authorization:Bearer $CRON_SECRET" "$PUSH_JOB_URL"

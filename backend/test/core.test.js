@@ -44,3 +44,11 @@ test('PostgreSQL engine: repeat migrations, revisions, backward guard and overla
  await assertAvailable(db,1,'2099-02-01','2099-02-02');
  }finally{await db.close();}
 });
+
+test('hourly billing uses IST and minute precision',()=>{
+ const e={price:120,pricing_type:'per_hour'}, d='2099-06-01';
+ assert.equal(quote(e,d,d,2,'08:15','09:45'),180);
+ assert.throws(()=>quote(e,d,d,2,'12:00','11:00'));
+ assert.throws(()=>quote(e,d,'2099-06-02',2,'08:00','12:00'));
+ assert.throws(()=>quote({...e,pricing_type:'per_day'},d,d,2,'08:00','12:00'));
+});

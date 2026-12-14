@@ -1,3 +1,5 @@
+import uiI18n from '../../i18n/index';
+const uiText = key => uiI18n.t(key);
 import React, {
   useCallback,
   useMemo,
@@ -5,17 +7,15 @@ import React, {
   useState,
 } from 'react';
 
-import {
-  View,
+import {View,
   Text,
   TextInput,
   TouchableOpacity,
   StyleSheet,
   SafeAreaView,
   FlatList,
-  ActivityIndicator,
-  Alert,
-} from 'react-native';
+  ActivityIndicator} from 'react-native';
+import {Alert} from '../../components/appAlert';
 
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
@@ -73,6 +73,11 @@ export default function HomeScreen({ navigation }) {
   // or when a newer refresh has started.
   const requestVersion = useRef(0);
 
+  const [offset,setOffset]=useState(0);
+  const [more,setMore]=useState(false);
+  const [terms,setTerms]=useState({district:'',q:''});
+  React.useEffect(()=>{const timer=setTimeout(()=>{setOffset(0);setTerms({district:district.trim(),q:search.trim()});},300);return ()=>clearTimeout(timer);},[district,search]);
+  React.useEffect(()=>setOffset(0),[nearby,radius,selectedCategory]);
   const loadEquipment = useCallback(async () => {
     const version = ++requestVersion.current;
 
@@ -82,7 +87,7 @@ export default function HomeScreen({ navigation }) {
     try {
       const response =
         await equipmentService.getEquipment({
-          availability: true,
+          availability: true,limit:30,offset,...terms,...(selectedCategory!=='All'?{category:selectedCategory}:{}),
           ...(nearby?{...nearby,radius_km:radius}:{}),
         });
 
@@ -102,7 +107,7 @@ export default function HomeScreen({ navigation }) {
         (item) => item.availability === true
       );
 
-      setEquipment(availableEquipment);
+      setEquipment(previous=>offset?Array.from(new Map([...previous,...availableEquipment].map(row=>[row.id,row])).values()):availableEquipment);setMore(response.has_more===true);
       if(response.offline)setError(`Offline: showing equipment saved at ${response.cached_at}. Reconnect to verify availability and book.`);
     } catch (err) {
       if (version !== requestVersion.current) {
@@ -119,7 +124,7 @@ export default function HomeScreen({ navigation }) {
         setLoading(false);
       }
     }
-  }, [nearby,radius]);
+  }, [nearby,radius,terms,offset,selectedCategory]);
 
   useFocusEffect(
     useCallback(() => {
@@ -173,12 +178,12 @@ export default function HomeScreen({ navigation }) {
   };
 
   const clearFilters = () => {
-    setSearch('');
+    setSearch('');setDistrict('');setNearby(null);setOffset(0);
     setSelectedCategory('All');
   };
 
   const hasFilters =
-    search.trim().length > 0 ||
+    !!district.trim() || !!nearby || search.trim().length > 0 ||
     selectedCategory !== 'All';
 
   return (
@@ -190,15 +195,13 @@ export default function HomeScreen({ navigation }) {
             {user?.name?.split(' ')[0] || 'Farmer'}
           </Text>
 
-          <Text style={styles.subtitle}>
-            Find equipment for your farm
-          </Text>
+          <Text style={styles.subtitle}>{uiText("screenFindEquipmentForYourFarm")} </Text>
         </View>
 
         <TouchableOpacity
           style={styles.iconButton}
           onPress={() => navigation.navigate('Profile')}
-          accessibilityLabel="Open profile and notifications"
+          accessibilityLabel={uiText("screenOpenProfileAndNotifications")}
         >
           <Ionicons
             name="notifications-outline"
@@ -211,7 +214,7 @@ export default function HomeScreen({ navigation }) {
           style={styles.iconButton}
           onPress={handleLogout}
           disabled={loggingOut}
-          accessibilityLabel="Log out"
+          accessibilityLabel={uiText("screenLogOut")}
         >
           {loggingOut ? (
             <ActivityIndicator color="#D32F2F" />
@@ -233,10 +236,7 @@ export default function HomeScreen({ navigation }) {
             })}
           </Text>
 
-          <Text style={styles.heroSubtitle}>
-            Choose equipment, check its rate and request
-            a booking.
-          </Text>
+          <Text style={styles.heroSubtitle}>{uiText("screenChooseEquipmentCheckItsRateAndRequest")} </Text>
         </View>
 
         <Text style={styles.heroEmoji}>🚜</Text>
@@ -263,14 +263,14 @@ export default function HomeScreen({ navigation }) {
           autoCorrect={false}
           autoCapitalize="none"
           returnKeyType="search"
-          accessibilityLabel="Search equipment"
+          accessibilityLabel={uiText("screenSearchEquipment")}
         />
 
         {search.length > 0 && (
           <TouchableOpacity
             onPress={() => setSearch('')}
             style={styles.clearButton}
-            accessibilityLabel="Clear search"
+            accessibilityLabel={uiText("screenClearSearch")}
           >
             <Ionicons
               name="close-circle"
@@ -282,10 +282,10 @@ export default function HomeScreen({ navigation }) {
       </View>
 
       <View style={{paddingHorizontal:16}}>
-        <TextInput value={district} onChangeText={setDistrict} placeholder="Filter by district" style={styles.searchInput}/>
+        <TextInput value={district} onChangeText={setDistrict} placeholder={uiText("screenFilterByDistrict")} style={styles.searchInput}/>
         <LocationPicker value={nearby} onChange={setNearby} label="Find equipment near a location"/>
-        {nearby&&<View style={{flexDirection:'row',gap:15}}>{[5,10,25,50].map(km=><TouchableOpacity key={km} onPress={()=>setRadius(km)}><Text style={{color:radius===km?'#2E7D32':'#555',fontWeight:'bold'}}>{km} km</Text></TouchableOpacity>)}</View>}
-        {nearby&&<Text>Approximate straight-line distance. Equipment without a saved map pin is excluded.</Text>}
+        {nearby&&<View style={{flexDirection:'row',gap:15}}>{[5,10,25,50].map(km=><TouchableOpacity key={km} onPress={()=>setRadius(km)}><Text style={{color:radius===km?'#2E7D32':'#555',fontWeight:'bold'}}>{km} {uiText("screenKm")}</Text></TouchableOpacity>)}</View>}
+        {nearby&&<Text>{uiText("screenApproximateStraightLineDistanceEquipmentWithoutA")}</Text>}
       </View>
       <FilterBar
         selected={selectedCategory}
@@ -293,15 +293,12 @@ export default function HomeScreen({ navigation }) {
       />
 
       <EquipmentMap visible={mapOpen} onClose={()=>setMapOpen(false)} equipment={filteredEquipment} center={nearby} onSelect={equipment=>navigation.navigate('EquipmentDetail',{equipment})}/>
-      <TouchableOpacity onPress={()=>setMapOpen(true)} style={{paddingHorizontal:16,paddingVertical:10}}><Text style={{color:'#2E7D32'}}>View equipment on map</Text></TouchableOpacity>
+      <TouchableOpacity onPress={()=>setMapOpen(true)} style={{paddingHorizontal:16,paddingVertical:10}}><Text style={{color:'#2E7D32'}}>{uiText("screenViewEquipmentOnMap")}</Text></TouchableOpacity>
       <View style={styles.sectionRow}>
-        <Text style={styles.sectionTitle}>
-          Available equipment
-        </Text>
+        <Text style={styles.sectionTitle}>{uiText("screenAvailableEquipment")} </Text>
 
         <Text style={styles.countBadge}>
-          {filteredEquipment.length} found
-        </Text>
+          {filteredEquipment.length} {uiText("screenFound")} </Text>
       </View>
 
       {error ? (
@@ -311,10 +308,7 @@ export default function HomeScreen({ navigation }) {
           </Text>
 
           {equipment.length > 0 && (
-            <Text style={styles.errorText}>
-              Showing the last loaded list. Refresh to
-              check current availability.
-            </Text>
+            <Text style={styles.errorText}>{uiText("screenShowingTheLastLoadedListRefreshTo")} </Text>
           )}
 
           <TouchableOpacity
@@ -322,20 +316,19 @@ export default function HomeScreen({ navigation }) {
             disabled={loading}
             style={styles.retryButton}
           >
-            <Text style={styles.retryText}>
-              Try again
-            </Text>
+            <Text style={styles.retryText}>{uiText("screenTryAgain")} </Text>
           </TouchableOpacity>
         </View>
       ) : null}
 
       <FlatList
         style={styles.list}
+        ListFooterComponent={more?<TouchableOpacity onPress={()=>setOffset(offset+30)}><Text style={{padding:16}}>{uiText("screenShowMoreEquipment")}</Text></TouchableOpacity>:null}
         data={filteredEquipment}
         keyExtractor={(item) => String(item.id)}
         renderItem={({ item }) => (
           <View>
-          {item.distance_km!=null&&<Text>{Number(item.distance_km).toFixed(1)} km away (straight-line)</Text>}
+          {item.distance_km!=null&&<Text>{Number(item.distance_km).toFixed(1)} {uiText("screenKmAwayStraightLine")}</Text>}
           <EquipmentCard
             equipment={item}
             onPress={() =>
@@ -361,15 +354,10 @@ export default function HomeScreen({ navigation }) {
                   color="#2E7D32"
                 />
 
-                <Text style={styles.emptySubtitle}>
-                  Loading equipment…
-                </Text>
+                <Text style={styles.emptySubtitle}>{uiText("screenLoadingEquipment")} </Text>
               </>
             ) : error ? (
-              <Text style={styles.emptySubtitle}>
-                Equipment could not be loaded. Tap
-                “Try again” above.
-              </Text>
+              <Text style={styles.emptySubtitle}>{uiText("screenEquipmentCouldNotBeLoadedTapTry")} </Text>
             ) : (
               <>
                 <Text style={styles.emptyEmoji}>
@@ -393,9 +381,7 @@ export default function HomeScreen({ navigation }) {
                     style={styles.resetButton}
                     onPress={clearFilters}
                   >
-                    <Text style={styles.resetText}>
-                      Clear filters
-                    </Text>
+                    <Text style={styles.resetText}>{uiText("screenClearFilters")} </Text>
                   </TouchableOpacity>
                 )}
               </>

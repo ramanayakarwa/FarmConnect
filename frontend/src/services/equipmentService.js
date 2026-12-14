@@ -10,7 +10,7 @@ export const equipmentService = {
       try{await AsyncStorage.setItem('equipment-cache:'+JSON.stringify(filters),JSON.stringify({...response,cached_at:new Date().toISOString()}));}catch{}
       return response;
     } catch (error) {
-      if(!error.response){try{const saved=await AsyncStorage.getItem('equipment-cache:'+JSON.stringify(filters));if(saved)return {...JSON.parse(saved),offline:true};}catch{}}
+      if(!error.response){try{const saved=await AsyncStorage.getItem('equipment-cache:'+JSON.stringify(filters));if(saved){const cached=JSON.parse(saved);if(Date.now()-Date.parse(cached.cached_at)<7*86400000)return {...cached,offline:true};await AsyncStorage.removeItem('equipment-cache:'+JSON.stringify(filters));}}catch{}}
       throw error;
     }
   },

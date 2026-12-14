@@ -16,7 +16,7 @@ const attachImageUrl = (row, req) => {
   }
 
   const path = uploadsMatch[1];
-  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  const baseUrl = process.env.PUBLIC_API_ORIGIN || `${process.env.VERCEL ? 'https' : req.protocol}://${req.get('host')}`;
 
   return {
     ...row,
@@ -74,7 +74,7 @@ const getEquipment = async (req, res, next) => {
     }
 
     if (req.query.district) {
-      conditions.push(`e.district ILIKE $${idx++}`); values.push(req.query.district);
+      conditions.push(`e.district ILIKE $${idx++}`); values.push('%'+String(req.query.district).trim()+'%');
     }
     let distanceSQL='NULL::double precision';
     const point=coordinates(req.query.latitude,req.query.longitude);
@@ -91,6 +91,17 @@ const getEquipment = async (req, res, next) => {
         conditions.push(`(${distanceSQL}) <= $${idx++}`); values.push(radius);
       }
     }
+    if(req.query.q){
+      conditions.push(`concat_ws(' ',e.name,e.category,e.location) ILIKE $${idx++}`); values.push('%'+String(req.query.q).trim()+'%');
+    }
+    let pageSQL='';
+    let pageSize;
+    if(req.query.limit!==undefined){
+      pageSize=Number(req.query.limit); const offset=Number(req.query.offset||0);
+      if(!Number.isInteger(pageSize)||pageSize<1||pageSize>100||!Number.isSafeInteger(offset)||offset<0)throw Object.assign(new Error('Invalid page.'),{status:400});
+      pageSQL=`LIMIT $${idx++} OFFSET $${idx++}`;
+      values.push(pageSize+1,offset);
+    }
     const whereClause =
       conditions.length > 0
         ? `WHERE ${conditions.join(' AND ')}`
@@ -104,24 +115,23 @@ const getEquipment = async (req, res, next) => {
         u.provider_verified,
         (SELECT avg(b.feedback_rating)::numeric(3,2) FROM bookings b WHERE b.equipment_id=e.id AND b.feedback_rating IS NOT NULL) AS review_rating,
         (SELECT count(*)::int FROM bookings b WHERE b.equipment_id=e.id AND b.feedback_rating IS NOT NULL) AS review_count,
-        u.phone AS owner_phone,
-        u.email AS owner_email
+        u.phone AS owner_phone, u.email AS owner_email
       FROM equipment e
       JOIN users u
         ON e.owner_id = u.id
       ${whereClause}
-      ORDER BY distance_km ASC NULLS LAST, e.created_at DESC
+      ORDER BY distance_km ASC NULLS LAST, e.created_at DESC, e.id DESC ${pageSQL}
     `;
 
     const result = await pool.query(query, values);
 
-    const data = result.rows.map((row) =>
+    const data = (pageSize?result.rows.slice(0,pageSize):result.rows).map((row) =>
       attachImageUrl(row, req)
     );
 
     return res.json({
       success: true,
-      count: data.length,
+      count: data.length,has_more: Boolean(pageSize && result.rows.length>pageSize),
       data,
     });
   } catch (err) {
@@ -143,8 +153,7 @@ const getEquipmentById = async (req, res, next) => {
         u.provider_verified,
         (SELECT avg(b.feedback_rating)::numeric(3,2) FROM bookings b WHERE b.equipment_id=e.id AND b.feedback_rating IS NOT NULL) AS review_rating,
         (SELECT count(*)::int FROM bookings b WHERE b.equipment_id=e.id AND b.feedback_rating IS NOT NULL) AS review_count,
-        u.phone AS owner_phone,
-        u.email AS owner_email
+        u.phone AS owner_phone, u.email AS owner_email
       FROM equipment e
       JOIN users u
         ON e.owner_id = u.id
@@ -160,6 +169,9 @@ const getEquipmentById = async (req, res, next) => {
       });
     }
 
+    const reviews = await pool.query(
+      'SELECT feedback_rating,feedback_text,feedback_at FROM bookings WHERE equipment_id=$1 AND feedback_rating IS NOT NULL ORDER BY feedback_at DESC NULLS LAST,id DESC LIMIT 30',[id]);
+    result.rows[0].reviews=reviews.rows;
     const data = attachImageUrl(
       result.rows[0],
       req
@@ -218,11 +230,11 @@ const createEquipment = async (req, res, next) => {
       });
     }
 
-    if (!['per_acre', 'per_day'].includes(pricing_type)) {
+    if (!['per_acre', 'per_day', 'per_hour'].includes(pricing_type)) {
       return res.status(400).json({
         success: false,
         message:
-          'pricing_type must be either per_acre or per_day.',
+          'Choose per_acre, per_day or per_hour.',
       });
     }
 
@@ -339,12 +351,12 @@ const updateEquipment = async (req, res, next) => {
     // Validate pricing type if supplied
     if (
       pricing_type !== undefined &&
-      !['per_acre', 'per_day'].includes(pricing_type)
+      !['per_acre', 'per_day', 'per_hour'].includes(pricing_type)
     ) {
       return res.status(400).json({
         success: false,
         message:
-          'pricing_type must be either per_acre or per_day.',
+          'Choose per_acre, per_day or per_hour.',
       });
     }
 

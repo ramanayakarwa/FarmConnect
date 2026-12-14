@@ -16,13 +16,23 @@ test('API: accounts, role checks, map filters, booking, receipt, complaint, admi
  const base=`http://127.0.0.1:${server.address().port}/api`;
  async function request(method,url,body,token){const r=await fetch(base+url,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:`Bearer ${token}`}:{})},...(body?{body:JSON.stringify(body)}:{})});return {status:r.status,...await r.json()};}
  try{
- const farmer=await request('POST','/auth/register',{name:'Farmer',email:'farmer@test.com',phone:'9999999999',password:'test-password-123',role:'farmer'});assert.equal(farmer.status,201);
- const provider=await request('POST','/auth/register',{name:'Provider',email:'provider@test.com',phone:'9999999998',password:'test-password-123',role:'provider'});assert.equal(provider.status,201);
+ const farmer=await request('POST','/auth/register',{privacy_version:'2026-12-v1',name:'Farmer',email:'farmer@test.com',phone:'9999999999',password:'test-password-123',role:'farmer'});assert.equal(farmer.status,201);
+ const provider=await request('POST','/auth/register',{privacy_version:'2026-12-v1',name:'Provider',email:'provider@test.com',phone:'9999999998',password:'test-password-123',role:'provider'});assert.equal(provider.status,201);
  const f=farmer.token,p=provider.token;
- const outsider=await request('POST','/auth/register',{name:'Other',email:'other@test.com',phone:'9999999997',password:'test-password-123',role:'farmer'});assert.equal(outsider.status,201);
+ const outsider=await request('POST','/auth/register',{privacy_version:'2026-12-v1',name:'Other',email:'other@test.com',phone:'9999999997',password:'test-password-123',role:'farmer'});assert.equal(outsider.status,201);
  const item={name:'Tractor',category:'Tractor',description:'Test',location:'Nashik',district:'Nashik',state:'Maharashtra',latitude:20,longitude:73.8,price:100,pricing_type:'per_day',operator_included:true};
  assert.equal((await request('POST','/equipment',item,f)).status,403);
+ assert.equal((await request('POST','/auth/register',{name:'Consent',email:'c@example.test',phone:'8888888888',password:'test-password-123'})).status,400);
+ assert.equal((await request('POST','/privacy',{version:'old'},f)).status,400);
+ assert.equal((await request('POST','/privacy',{version:'2026-12-v1'},f)).status,200);
+ const device={enabled:true,token:'ExpoPushToken[fixture]'};
+ assert.equal((await request('PUT','/push/device',device,p)).status,200);
+ item.image='data:image/jpeg;base64,'+Buffer.from([255,216,255,224,0,2,255,217]).toString('base64');
  const created=await request('POST','/equipment',item,p);assert.equal(created.status,201,JSON.stringify(created));const id=created.data.id;
+ const photo=await fetch(created.data.image);assert.equal(photo.status,200);assert.equal(photo.headers.get('content-type'),'image/jpeg');
+ assert.equal((await request('GET','/equipment?q=Tractor&limit=1')).count,1);
+ assert.equal((await request('GET','/equipment?q=none&limit=1')).count,0);
+ assert.equal((await request('GET','/equipment?district=Nash&limit=1')).count,1);
  const nearby=await request('GET','/equipment?latitude=20&longitude=73.8&radius_km=5&district=Nashik');assert.equal(nearby.status,200,JSON.stringify(nearby));assert.equal(nearby.count,1);assert.ok(Number(nearby.data[0].distance_km)<0.01);
  assert.equal((await request('GET','/equipment?latitude=90.5&longitude=0')).status,400);
  const details={equipment_id:id,start_date:'2099-01-10',end_date:'2099-01-12',land_size:2,farm_location:'Farm A',farm_latitude:20.1,farm_longitude:73.9,payment_method:'cash',payment_timing:'pay_later'};
@@ -43,11 +53,40 @@ test('API: accounts, role checks, map filters, booking, receipt, complaint, admi
  assert.equal((await request('PUT',`/bookings/${b}`,{feedback_rating:5,feedback_text:'Good'},f)).status,200);
  const receipt=await request('GET',`/bookings/${b}/receipt`,null,f);assert.equal(receipt.status,200);assert.equal(Number(receipt.data.total_amount),300);
  const complaint=await request('POST',`/bookings/${b}/complaints`,{description:'Please review this test complaint.'},f);assert.equal(complaint.status,201);
+ const pathC='/bookings/'+b+'/complaints';
+ const answer=(id,token)=>request('PUT',pathC+'/'+id+'/reply',{reply:'I will inspect the tractor.'},token);
+ const listC=async token=>(await request('GET',pathC,null,token)).data;
+ assert.equal((await listC(p)).length,0);
+ assert.equal((await answer(complaint.data.id,p)).status,409);
+ const shared=await request('POST',pathC,{description:'Please check the tractor.',share_with_provider:true},f);
+ assert.equal(shared.status,201);
+ const cid=shared.data.id;
+ assert.deepEqual((await listC(p)).map(c=>c.id),[cid]);
+ assert.equal((await request('GET',pathC,null,outsider.token)).status,404);
+ assert.equal((await answer(cid,outsider.token)).status,404);
+ assert.equal((await answer(cid,f)).status,403);
+ assert.equal((await answer(cid,p)).status,200);
+ assert.equal((await answer(cid,p)).status,409);
+ assert.equal((await listC(f))[0].provider_reply,'I will inspect the tractor.');
+ assert.equal((await listC(f)).length,2);
+ assert.equal((await db.query("SELECT count(*)::int n FROM notifications WHERE message LIKE 'New shared complaint%' AND user_id=$1",[provider.user.id])).rows[0].n,1);
+ const closed=await request('POST',pathC,{description:'Repair completed yesterday.',share_with_provider:true},f);
+ await db.query("UPDATE complaints SET status='resolved' WHERE id=$1",[closed.data.id]);
+ assert.equal((await answer(closed.data.id,p)).status,409);
  assert.equal((await request('GET','/admin',null,f)).status,403);
  await db.query('UPDATE users SET is_admin=true WHERE id=$1',[provider.user.id]);
+ assert.ok((await request('GET','/admin',null,p)).data.complaints.some(c=>c.id===cid&&c.provider_reply));
  assert.equal((await request('GET','/admin',null,p)).status,200);
  assert.equal((await request('PUT',`/admin/complaints/${complaint.data.id}`,{status:'resolved',resolution:'Resolved after contact.'},p)).status,200);
  assert.equal((await request('GET','/notifications',null,f)).data.length>0,true);
+ assert.ok((await db.query('SELECT * FROM push_jobs')).rows.length>0);
+ assert.equal((await request('GET','/jobs/push')).status,401);
+ process.env.CRON_SECRET='test-worker';
+ const realFetch=global.fetch;
+ global.fetch=(url,...args)=>String(url).startsWith('https://exp.host/')?Promise.resolve({ok:true,json:async()=>({data:JSON.parse(args[0].body).map((_,i)=>({status:'ok',id:'fake-ticket-'+i}))})}):realFetch(url,...args);
+ try {assert.equal((await request('GET','/jobs/push',null,'test-worker')).status,200);assert.ok((await db.query('SELECT ticket FROM push_jobs WHERE ticket IS NOT NULL')).rows.length>0);}
+ finally{global.fetch=realFetch;}
+ assert.equal((await request('PUT','/push/device',{...device,enabled:false},p)).status,200);
  const reviewed=await request('GET',`/equipment/${id}`);assert.equal(reviewed.data.review_count,1);assert.equal(Number(reviewed.data.review_rating),5);
  await request('PUT',`/equipment/${id}`,{latitude:null,longitude:null},p);assert.equal((await request('GET','/equipment?latitude=20&longitude=73.8&radius_km=5')).count,0);
  assert.equal((await request('POST','/auth/forgot-password',{email:'farmer@test.com'})).status,200);assert.equal(messages.length,1);

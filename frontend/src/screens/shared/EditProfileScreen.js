@@ -1,17 +1,18 @@
+import uiI18n from '../../i18n/index';
+const uiText = key => uiI18n.t(key);
 import React, { useState } from 'react';
-import {
-  View,
+import {View,
   Text,
   StyleSheet,
   SafeAreaView,
   TouchableOpacity,
   TextInput,
-  Alert,
+  
   ScrollView,
   KeyboardAvoidingView,
   Platform,
-  ActivityIndicator,
-} from 'react-native';
+  ActivityIndicator} from 'react-native';
+import {Alert} from '../../components/appAlert';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 
@@ -61,11 +62,7 @@ export default function EditProfileScreen({ navigation }) {
     try {
       setSaving(true);
 
-      console.log('UPDATING PROFILE:', {
-        name: cleanName,
-        email: cleanEmail,
-        phone: phoneDigits,
-      });
+      
 
       // updateUser (from AuthContext) calls authService.updateProfile
       // internally, updates AsyncStorage, and updates app state — so we
@@ -89,10 +86,7 @@ export default function EditProfileScreen({ navigation }) {
         ]
       );
     } catch (err) {
-      console.log(
-        'PROFILE UPDATE ERROR:',
-        err?.response?.data || err?.message || err
-      );
+      
 
       const message =
         err?.response?.data?.message ||
@@ -113,7 +107,7 @@ export default function EditProfileScreen({ navigation }) {
           <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
             <Ionicons name="arrow-back" size={24} color="#1B1B1B" />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Edit Profile</Text>
+          <Text style={styles.headerTitle}>{uiText("screenEditProfile")}</Text>
           <View style={{ width: 40 }} />
         </View>
 
@@ -121,14 +115,14 @@ export default function EditProfileScreen({ navigation }) {
           <View style={styles.card}>
             {/* Name */}
             <View style={styles.field}>
-              <Text style={styles.label}>Name</Text>
+              <Text style={styles.label}>{uiText("screenName")}</Text>
               <View style={styles.inputBox}>
                 <Ionicons name="person-outline" size={18} color="#8D6E63" style={styles.inputIcon} />
                 <TextInput
                   style={styles.input}
                   value={name}
                   onChangeText={setName}
-                  placeholder="Enter your name"
+                  placeholder={uiText("screenEnterYourName")}
                   placeholderTextColor="#999"
                   autoCapitalize="words"
                 />
@@ -137,14 +131,14 @@ export default function EditProfileScreen({ navigation }) {
 
             {/* Email */}
             <View style={styles.field}>
-              <Text style={styles.label}>Email</Text>
+              <Text style={styles.label}>{uiText("screenEmail")}</Text>
               <View style={styles.inputBox}>
                 <Ionicons name="mail-outline" size={18} color="#8D6E63" style={styles.inputIcon} />
                 <TextInput
                   style={styles.input}
                   value={email}
                   onChangeText={setEmail}
-                  placeholder="Enter your email"
+                  placeholder={uiText("screenEnterYourEmail")}
                   placeholderTextColor="#999"
                   keyboardType="email-address"
                   autoCapitalize="none"
@@ -156,14 +150,14 @@ export default function EditProfileScreen({ navigation }) {
 
             {/* Phone */}
             <View style={styles.field}>
-              <Text style={styles.label}>Phone</Text>
+              <Text style={styles.label}>{uiText("screenPhone183")}</Text>
               <View style={styles.inputBox}>
                 <Ionicons name="call-outline" size={18} color="#8D6E63" style={styles.inputIcon} />
                 <TextInput
                   style={styles.input}
                   value={phone}
                   onChangeText={setPhone}
-                  placeholder="Enter your phone number"
+                  placeholder={uiText("screenEnterYourPhoneNumber")}
                   placeholderTextColor="#999"
                   keyboardType="phone-pad"
                   editable={true}
@@ -184,7 +178,7 @@ export default function EditProfileScreen({ navigation }) {
             {saving ? (
               <ActivityIndicator size="small" color="#fff" />
             ) : (
-              <Text style={styles.saveText}>Save Changes</Text>
+              <Text style={styles.saveText}>{uiText("screenSaveChanges")}</Text>
             )}
           </TouchableOpacity>
         </View>
