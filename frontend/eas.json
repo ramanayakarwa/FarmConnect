@@ -1,3 +1,4 @@
+
 {
   "cli": {
     "version": ">= 24.5.0",
@@ -10,6 +11,9 @@
     },
     "preview": {
       "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://farm-connect-backend-zeta.vercel.app/api"
+      },
       "android": {
         "buildType": "apk"
       }
